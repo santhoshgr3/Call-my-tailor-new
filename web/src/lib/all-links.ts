@@ -19,7 +19,7 @@ export type AllLinksIcon = (typeof ALL_LINKS_ICONS)[number];
 export type AllLink = { title: string; subtitle: string; url: string; icon: AllLinksIcon };
 export type AllLinksConfig = { bg: string; links: AllLink[] };
 
-export const ALL_LINKS_DEFAULT_BG = "/img/be4463f5d2bf2804.jpg";
+export const ALL_LINKS_DEFAULT_BG = "/img/all-links-bg.jpg";
 
 /** Saved config, or a default built from the site's social links. */
 export async function getAllLinks(): Promise<AllLinksConfig> {

@@ -111,7 +111,7 @@ export default async function AllLinksPage() {
       />
       <div
         aria-hidden
-        className="absolute left-1/2 top-0 h-[62svh] w-full max-w-[460px] -translate-x-1/2 bg-cover bg-[position:22%_top] [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+        className="absolute left-1/2 top-0 h-[62svh] w-full max-w-[460px] -translate-x-1/2 bg-cover bg-[position:center_top] [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
         style={{ backgroundImage: `url("${cfg.bg}")` }}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-black/5 to-black/30" />
@@ -133,7 +133,7 @@ export default async function AllLinksPage() {
                   <a
                     href={l.url}
                     {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    className="group flex items-center overflow-hidden rounded-full border border-[#c9a45c]/70 bg-[linear-gradient(90deg,#fbf3e3_0%,#f4e6c9_74%,#8d1418_86%,#5c0a0d_100%)] py-1.5 pl-1.5 pr-2 shadow-[0_6px_14px_rgba(0,0,0,0.35)] transition-transform active:scale-[0.98] sm:hover:-translate-y-0.5"
+                    className="group flex items-center overflow-hidden rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white border border-[#c9a45c]/70 bg-[linear-gradient(90deg,#fbf3e3_0%,#f4e6c9_74%,#8d1418_86%,#5c0a0d_100%)] py-1.5 pl-1.5 pr-2 shadow-[0_6px_14px_rgba(0,0,0,0.35)] transition-transform active:scale-[0.98] sm:hover:-translate-y-0.5"
                   >
                     {/* icon badge */}
                     <span
