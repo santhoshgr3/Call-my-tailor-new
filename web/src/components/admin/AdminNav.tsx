@@ -40,6 +40,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: "/admin/gallery", label: "Gallery" },
       { href: "/admin/pages", label: "Info Pages" },
       { href: "/admin/footer", label: "Footer" },
+      { href: "/admin/all-links", label: "All Links page" },
       { href: "/admin/media", label: "Media Library" },
       { href: "/admin/settings", label: "Site Settings" },
     ],
