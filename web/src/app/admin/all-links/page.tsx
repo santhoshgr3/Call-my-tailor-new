@@ -6,6 +6,7 @@ import { PageHeader, Card, Field, inputCls, SubmitButton } from "@/components/ad
 import { ImageField } from "@/components/admin/ImageField";
 import {
   ALL_LINKS_DEFAULT_BG,
+  ALL_LINKS_DEFAULT_LOGO,
   ALL_LINKS_ICONS,
   ALL_LINKS_KEY,
   getAllLinks,
@@ -32,12 +33,17 @@ async function saveAllLinks(fd: FormData) {
         subtitle: String(fd.get(`subtitle_${i}`) || "").trim(),
         url,
         icon: (ALL_LINKS_ICONS as readonly string[]).includes(icon) ? icon : "website",
+        image: String(fd.get(`image_${i}`) || "").trim() || undefined,
       },
       order: Number(fd.get(`order_${i}`) ?? i) || 0,
     });
   }
   const order = rows.sort((a, b) => a.order - b.order).map((r) => r.link);
-  await setSetting(ALL_LINKS_KEY, { bg: String(fd.get("bg") || "").trim() || ALL_LINKS_DEFAULT_BG, links: order });
+  await setSetting(ALL_LINKS_KEY, {
+    bg: String(fd.get("bg") || "").trim() || ALL_LINKS_DEFAULT_BG,
+    logo: String(fd.get("logo") || "").trim() || ALL_LINKS_DEFAULT_LOGO,
+    links: order,
+  });
   revalidatePath("/admin/all-links");
   revalidatePath("/all-links");
 }
@@ -61,9 +67,14 @@ export default async function AdminAllLinks() {
       />
       <form action={saveAllLinks} className="space-y-6">
         <Card>
-          <Field label="Background photo" hint="A tall photo works best (shown full-screen behind the buttons).">
-            <ImageField name="bg" defaultValue={cfg.bg} />
-          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Background photo" hint="A tall photo works best (shown full-screen behind the buttons).">
+              <ImageField name="bg" defaultValue={cfg.bg} />
+            </Field>
+            <Field label="Logo" hint="Shown in the white arch above the buttons.">
+              <ImageField name="logo" defaultValue={cfg.logo} />
+            </Field>
+          </div>
         </Card>
 
         <Card>
@@ -97,6 +108,14 @@ export default async function AdminAllLinks() {
                   placeholder="Link (https://… or /page)"
                   className={`${inputCls} sm:col-span-2`}
                 />
+                <div className="sm:col-span-3">
+                  <ImageField
+                    name={`image_${i}`}
+                    defaultValue={l?.image ?? ""}
+                    placeholder="Button image (optional — used instead of the drawn button)"
+                    compact
+                  />
+                </div>
               </div>
             ))}
           </div>

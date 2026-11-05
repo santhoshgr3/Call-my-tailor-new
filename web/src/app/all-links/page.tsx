@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { getSiteConfig } from "@/lib/settings";
 import { getAllLinks, type AllLinksIcon } from "@/lib/all-links";
 
 export const dynamic = "force-dynamic";
@@ -93,8 +92,7 @@ const BADGE: Record<string, string> = {
 };
 
 export default async function AllLinksPage() {
-  const [cfg, site] = await Promise.all([getAllLinks(), getSiteConfig()]);
-  const logo = site.logo || "/logo.png";
+  const cfg = await getAllLinks();
 
   return (
     <main className="relative min-h-[100svh] overflow-hidden bg-[#2a0b0c]">
@@ -103,64 +101,81 @@ export default async function AllLinksPage() {
         href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&display=swap"
         precedence="default"
       />
-      {/* background: a blurred, darkened copy fills the screen; the sharp photo sits at the top */}
+      {/* wide screens: a blurred, darkened copy of the photo fills the sides */}
       <div
         aria-hidden
-        className="absolute inset-0 scale-110 bg-cover bg-center blur-md brightness-[0.55]"
+        className="absolute inset-0 scale-110 bg-cover bg-center blur-md brightness-[0.5]"
         style={{ backgroundImage: `url("${cfg.bg}")` }}
       />
+      {/* the photo itself, full height of the phone-width column */}
       <div
         aria-hidden
-        className="absolute left-1/2 top-0 h-[62svh] w-full max-w-[460px] -translate-x-1/2 bg-cover bg-[position:center_top] [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+        className="absolute inset-y-0 left-1/2 w-full max-w-[460px] -translate-x-1/2 bg-cover bg-[position:center_top]"
         style={{ backgroundImage: `url("${cfg.bg}")` }}
       />
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent via-black/5 to-black/30" />
 
-      <div className="relative mx-auto flex min-h-[100svh] w-full max-w-[460px] flex-col justify-end px-4 pb-8 pt-[34vh] sm:pt-[30vh]">
+      <div className="relative mx-auto flex min-h-[100svh] w-full max-w-[460px] flex-col justify-end px-4 pb-6 pt-[30vh]">
         {/* logo in a white arch */}
-        <div className="relative z-10 mx-auto -mb-1 flex h-[92px] w-[66%] max-w-[300px] items-end justify-center rounded-t-full bg-white px-6 pb-2 shadow-[0_-6px_20px_rgba(0,0,0,0.15)]">
+        <div className="relative z-10 mx-auto -mb-1 flex h-[96px] w-[70%] max-w-[320px] items-end justify-center rounded-t-full bg-white px-6 pb-1.5 shadow-[0_-6px_20px_rgba(0,0,0,0.15)]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={logo} alt="Call My Tailor — For Doorstep Tailoring" className="h-auto max-h-[64px] w-auto max-w-full" />
+          <img
+            src={cfg.logo}
+            alt="Call My Tailor — For Doorstep Tailoring"
+            className="h-auto max-h-[78px] w-auto max-w-full"
+          />
         </div>
 
         {/* framed panel with the buttons */}
-        <div className="rounded-[26px] border-[6px] border-white/95 bg-black/25 p-3 shadow-2xl backdrop-blur-[2px] sm:p-4">
-          <ul className="space-y-3">
+        <div className="rounded-[26px] border-[6px] border-white bg-black/35 px-2.5 py-3 shadow-2xl backdrop-blur-[3px] sm:px-3.5 sm:py-4">
+          <ul className="space-y-2.5">
             {cfg.links.map((l, i) => {
               const external = /^https?:\/\//i.test(l.url);
+              const linkProps = external ? { target: "_blank", rel: "noopener noreferrer" } : {};
               return (
                 <li key={i}>
-                  <a
-                    href={l.url}
-                    {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                    className="group flex items-center overflow-hidden rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white border border-[#c9a45c]/70 bg-[linear-gradient(90deg,#fbf3e3_0%,#f4e6c9_74%,#8d1418_86%,#5c0a0d_100%)] py-1.5 pl-1.5 pr-2 shadow-[0_6px_14px_rgba(0,0,0,0.35)] transition-transform active:scale-[0.98] sm:hover:-translate-y-0.5"
-                  >
-                    {/* icon badge */}
-                    <span
-                      className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-white shadow-[inset_0_-3px_6px_rgba(0,0,0,0.25),0_2px_4px_rgba(0,0,0,0.3)] ring-2 ring-[#c9a45c]/60 ${
-                        BADGE[l.icon] ?? "bg-[radial-gradient(circle_at_35%_30%,#b3262b,#6d0b0f)]"
-                      }`}
+                  {l.image ? (
+                    <a
+                      href={l.url}
+                      {...linkProps}
+                      aria-label={`${l.title}${l.subtitle ? ` — ${l.subtitle}` : ""}`}
+                      className="block rounded-full outline-none transition-transform focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] sm:hover:-translate-y-0.5"
                     >
-                      <Glyph icon={l.icon} />
-                    </span>
-                    {/* divider */}
-                    <span aria-hidden className="mx-3 h-9 w-px shrink-0 bg-[#7a1a1d]/30" />
-                    {/* text */}
-                    <span className="min-w-0 flex-1 leading-tight">
-                      <span style={{ fontFamily: SERIF }} className="block truncate text-[19px] font-extrabold text-[#1c1212]">
-                        {l.title}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={l.image}
+                        alt=""
+                        width={821}
+                        height={150}
+                        className="block h-auto w-full drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]"
+                      />
+                    </a>
+                  ) : (
+                    <a
+                      href={l.url}
+                      {...linkProps}
+                      className="group flex items-center overflow-hidden rounded-full border border-[#c9a45c]/70 bg-[linear-gradient(90deg,#fbf3e3_0%,#f4e6c9_74%,#8d1418_86%,#5c0a0d_100%)] py-1.5 pl-1.5 pr-2 shadow-[0_6px_14px_rgba(0,0,0,0.35)] outline-none transition-transform focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] sm:hover:-translate-y-0.5"
+                    >
+                      <span
+                        className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full text-white shadow-[inset_0_-3px_6px_rgba(0,0,0,0.25),0_2px_4px_rgba(0,0,0,0.3)] ring-2 ring-[#c9a45c]/60 ${
+                          BADGE[l.icon] ?? "bg-[radial-gradient(circle_at_35%_30%,#b3262b,#6d0b0f)]"
+                        }`}
+                      >
+                        <Glyph icon={l.icon} />
                       </span>
-                      {l.subtitle && (
-                        <span className="mt-0.5 block truncate text-[12px] text-[#3a2c2c]">{l.subtitle}</span>
-                      )}
-                    </span>
-                    {/* arrow */}
-                    <span className="ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[#e2c27a] text-[#f3d68c] transition-transform group-hover:translate-x-0.5">
-                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="m9 6 6 6-6 6" />
-                      </svg>
-                    </span>
-                  </a>
+                      <span aria-hidden className="mx-3 h-9 w-px shrink-0 bg-[#7a1a1d]/30" />
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <span style={{ fontFamily: SERIF }} className="block truncate text-[19px] font-extrabold text-[#1c1212]">
+                          {l.title}
+                        </span>
+                        {l.subtitle && <span className="mt-0.5 block truncate text-[12px] text-[#3a2c2c]">{l.subtitle}</span>}
+                      </span>
+                      <span className="ml-2 grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 border-[#e2c27a] text-[#f3d68c]">
+                        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m9 6 6 6-6 6" />
+                        </svg>
+                      </span>
+                    </a>
+                  )}
                 </li>
               );
             })}
