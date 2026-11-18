@@ -203,15 +203,15 @@ export function BuyBox({
           )}
         </ul>
 
-        {brand && (
+        {(brand || brandLogo) && (
           <div className="col-span-2 mt-3 justify-self-start sm:col-span-1 sm:mt-0 sm:justify-self-end">
             <span
-              title={brand}
+              title={brand ?? undefined}
               className="flex min-h-[52px] min-w-[72px] items-center justify-center border border-line bg-white px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide text-brand-dark"
             >
               {brandLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={brandLogo} alt={brand} className="max-h-11 w-auto max-w-[110px] object-contain" />
+                <img src={brandLogo} alt={brand || "Brand"} className="max-h-11 w-auto max-w-[110px] object-contain" />
               ) : (
                 brand
               )}

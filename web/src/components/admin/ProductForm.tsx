@@ -68,7 +68,11 @@ export function ProductForm({
   const [state, formAction] = useActionState<ProductFormState, FormData>(action, {});
 
   const [images, setImages] = useState<ImageRow[]>(initial.images);
-  const [specs, setSpecs] = useState<SpecRow[]>(initial.specs);
+  // the product's own brand logo is kept as a "Brand Logo" item-specific but edited in its own box
+  const isLogoSpec = (s: SpecRow) => s.key.trim().toLowerCase() === "brand logo";
+  const [specs, setSpecs] = useState<SpecRow[]>(initial.specs.filter((s) => !isLogoSpec(s)));
+  const [brandLogo, setBrandLogo] = useState(initial.specs.find(isLogoSpec)?.value ?? "");
+  const [logoBusy, setLogoBusy] = useState(false);
   const [options, setOptions] = useState<OptRow[]>(initial.options);
   const [catIds, setCatIds] = useState<string[]>(initial.categoryIds);
   const [tabs, setTabs] = useState<{ title: string; html: string }[]>(initial.customTabs);
@@ -106,7 +110,11 @@ export function ProductForm({
     <form action={formAction} className="space-y-6 pb-16">
       {mode === "edit" && <input type="hidden" name="id" value={initial.id} />}
       <input type="hidden" name="images" value={JSON.stringify(images)} />
-      <input type="hidden" name="specs" value={JSON.stringify(specs)} />
+      <input
+        type="hidden"
+        name="specs"
+        value={JSON.stringify(brandLogo.trim() ? [...specs, { key: "Brand Logo", value: brandLogo.trim() }] : specs)}
+      />
       <input type="hidden" name="options" value={JSON.stringify(options)} />
       <input type="hidden" name="categoryIds" value={JSON.stringify(catIds)} />
       <input type="hidden" name="customTabs" value={JSON.stringify(tabs)} />
@@ -314,6 +322,60 @@ export function ProductForm({
               >
                 + Add specific
               </button>
+            </div>
+          </div>
+
+          {/* Brand logo */}
+          <div className="rounded-lg border border-line bg-white p-5">
+            <h2 className="font-bold">Brand logo</h2>
+            <p className="mb-4 mt-1 text-xs text-faint">
+              Shown in the box next to the price on this product&apos;s page. Leave empty to use the logo of the
+              product&apos;s Fabric Brand from Admin → Homepage → Fabric Brands.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex h-[60px] w-[120px] items-center justify-center border border-line bg-white p-1">
+                {brandLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={brandLogo} alt="Brand logo" className="max-h-full max-w-full object-contain" />
+                ) : (
+                  <span className="text-[11px] text-faint">No logo</span>
+                )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <label className="btn-outline cursor-pointer !py-1.5 !text-[11px]">
+                  {logoBusy ? "Uploading…" : brandLogo ? "Change logo" : "Upload logo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={logoBusy}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      setLogoBusy(true);
+                      try {
+                        setBrandLogo(await uploadImage(f, "Brand logos"));
+                      } catch {
+                        /* upload failed: keep the current logo */
+                      } finally {
+                        setLogoBusy(false);
+                      }
+                    }}
+                  />
+                </label>
+                {brandLogo && (
+                  <button type="button" onClick={() => setBrandLogo("")} className="text-left text-xs text-faint hover:text-brand">
+                    Remove logo
+                  </button>
+                )}
+              </div>
+              <input
+                value={brandLogo}
+                onChange={(e) => setBrandLogo(e.target.value)}
+                placeholder="…or paste an image address"
+                className={`${inputCls} min-w-[220px] flex-1`}
+              />
             </div>
           </div>
 

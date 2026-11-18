@@ -62,15 +62,18 @@ export default async function ProductPage({
   // it's already shown in the brand badge next to the price, and "Weather Type" is dropped
   // as it's rarely useful; any further overflow is trimmed from the end.
   const visibleSpecs = p.specs
-    .filter((s) => !["fabric brand", "brand", "weather type"].includes(s.key.trim().toLowerCase()))
+    .filter((s) => !["fabric brand", "brand", "weather type", "brand logo"].includes(s.key.trim().toLowerCase()))
     .slice(0, 5);
-  const brandLogo = brand
-    ? (
-        await db.fabricBrand
-          .findFirst({ where: { isActive: true, name: { equals: brand, mode: "insensitive" } }, select: { logoUrl: true } })
-          .catch(() => null)
-      )?.logoUrl ?? null
-    : null;
+  // the product's own logo (Admin → product → Brand logo) wins; otherwise the brand list's logo
+  const brandLogo =
+    spec("brand logo") ||
+    (brand
+      ? (
+          await db.fabricBrand
+            .findFirst({ where: { isActive: true, name: { equals: brand, mode: "insensitive" } }, select: { logoUrl: true } })
+            .catch(() => null)
+        )?.logoUrl ?? null
+      : null);
   const ownTags = parseTags(p.tags);
   const tagCats = p.categories.map((c) => c.category);
 
