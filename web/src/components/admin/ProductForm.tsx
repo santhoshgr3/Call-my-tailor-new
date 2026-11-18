@@ -56,11 +56,14 @@ export type ProductInitial = {
 export function ProductForm({
   initial,
   categories,
+  brandLogos = [],
   mode,
   justCreated,
 }: {
   initial: ProductInitial;
   categories: Cat[];
+  /** Fabric Brands with their logos (Admin → Homepage), used when the product has no logo of its own */
+  brandLogos?: { name: string; logoUrl: string | null }[];
   mode: "create" | "edit";
   justCreated?: boolean;
 }) {
@@ -73,6 +76,13 @@ export function ProductForm({
   const [specs, setSpecs] = useState<SpecRow[]>(initial.specs.filter((s) => !isLogoSpec(s)));
   const [brandLogo, setBrandLogo] = useState(initial.specs.find(isLogoSpec)?.value ?? "");
   const [logoBusy, setLogoBusy] = useState(false);
+  // the logo the product page falls back to: the one for this product's Fabric Brand
+  const brandName =
+    specs.find((s) => ["fabric brand", "brand"].includes(s.key.trim().toLowerCase()))?.value.trim() ?? "";
+  const inheritedLogo = brandName
+    ? brandLogos.find((b) => b.name.trim().toLowerCase() === brandName.toLowerCase())?.logoUrl ?? ""
+    : "";
+  const shownLogo = brandLogo || inheritedLogo;
   const [options, setOptions] = useState<OptRow[]>(initial.options);
   const [catIds, setCatIds] = useState<string[]>(initial.categoryIds);
   const [tabs, setTabs] = useState<{ title: string; html: string }[]>(initial.customTabs);
@@ -333,13 +343,24 @@ export function ProductForm({
               product&apos;s Fabric Brand from Admin → Homepage → Fabric Brands.
             </p>
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex h-[60px] w-[120px] items-center justify-center border border-line bg-white p-1">
-                {brandLogo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={brandLogo} alt="Brand logo" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="text-[11px] text-faint">No logo</span>
-                )}
+              <div className="flex flex-col items-center gap-1">
+                <div className="flex h-[60px] w-[120px] items-center justify-center border border-line bg-white p-1">
+                  {shownLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={shownLogo} alt="Brand logo" className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <span className="text-[11px] text-faint">No logo</span>
+                  )}
+                </div>
+                <span className="max-w-[140px] text-center text-[10px] leading-tight text-faint">
+                  {brandLogo
+                    ? "This product's own logo"
+                    : inheritedLogo
+                      ? `From Fabric Brand “${brandName}”`
+                      : brandName
+                        ? `“${brandName}” has no logo in Fabric Brands`
+                        : "No Fabric Brand set"}
+                </span>
               </div>
               <div className="flex flex-col gap-2">
                 <label className="btn-outline cursor-pointer !py-1.5 !text-[11px]">
