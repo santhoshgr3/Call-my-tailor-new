@@ -29,10 +29,6 @@ export default async function LoginPage({
             Create an account
           </Link>
         </p>
-        <p className="mt-6 rounded border border-line bg-soft p-3 text-xs text-faint">
-          Demo accounts — Admin: <b>admin@callmytailor.local</b> / <b>admin123</b> · Customer:{" "}
-          <b>customer@example.com</b> / <b>password123</b>
-        </p>
       </div>
     </div>
   );
