@@ -152,7 +152,10 @@ export default async function AdminHomepage() {
 
       {/* Fabric brands */}
       <section>
-        <h2 className="mb-3 text-lg font-bold">Fabric Brands</h2>
+        <h2 className="mb-1 text-lg font-bold">Fabric Brands</h2>
+        <p className="mb-3 text-xs text-faint">
+          Same list as <a href="/admin/brands" className="font-semibold text-brand underline">Admin → Brands</a>; brands with a logo show on the homepage.
+        </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {brands.map((br) => (
             <Card key={br.id}>

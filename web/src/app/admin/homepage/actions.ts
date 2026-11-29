@@ -8,6 +8,7 @@ import { setSetting } from "@/lib/settings";
 
 const rv = () => {
   revalidatePath("/admin/homepage");
+  revalidatePath("/admin/brands");
   bustStorefrontCache();
   revalidatePath("/");
 };
@@ -66,15 +67,29 @@ export async function deleteBanner(fd: FormData) {
 export async function saveBrand(fd: FormData) {
   await requireAdmin();
   const id = String(fd.get("id") || "");
+  const name = String(fd.get("name") || "").trim();
+  if (!name) return;
   const data = {
-    name: String(fd.get("name") || "").trim() || "Brand",
+    name,
     logoUrl: String(fd.get("logoUrl") || "").trim(),
     sortOrder: Math.round(Number(fd.get("sortOrder") || 0)),
     isActive: fd.get("isActive") === "on",
   };
-  if (!data.logoUrl) return;
-  if (id) await db.fabricBrand.update({ where: { id }, data });
-  else await db.fabricBrand.create({ data });
+  if (id) {
+    const old = await db.fabricBrand.findUnique({ where: { id }, select: { name: true } });
+    await db.fabricBrand.update({ where: { id }, data });
+    // renaming a brand renames it on every product that uses it
+    if (old && old.name !== name) {
+      await db.productSpec.updateMany({
+        where: {
+          key: { in: ["fabric brand", "brand"], mode: "insensitive" },
+          value: { equals: old.name, mode: "insensitive" },
+        },
+        data: { value: name },
+      });
+      revalidatePath("/", "layout");
+    }
+  } else await db.fabricBrand.create({ data });
   rv();
 }
 export async function deleteBrand(fd: FormData) {

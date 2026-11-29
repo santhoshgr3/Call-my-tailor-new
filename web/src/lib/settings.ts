@@ -84,6 +84,12 @@ export type SiteConfig = {
     home_label?: string;
     collection_label?: string;
     show_collection?: boolean;
+    /** Collection menu split: heading labels/links and which top-level category slugs are women's */
+    men_label?: string;
+    men_href?: string;
+    women_label?: string;
+    women_href?: string;
+    women_slugs?: string[];
   };
   page_text?: {
     book_visit_title?: string;
@@ -103,6 +109,11 @@ export const DEFAULT_NAV = {
   home_label: "Home",
   collection_label: "Collection",
   show_collection: true,
+  men_label: "Men Tailoring",
+  men_href: "",
+  women_label: "Women Tailoring",
+  women_href: "/women-wear",
+  women_slugs: ["women-wear"],
 };
 
 export const DEFAULT_STORE = { shipping_fee: 199, free_shipping_over: 4999 };
@@ -136,7 +147,7 @@ export const DEFAULT_TRENDING = [
 export const DEFAULT_HOME_VISIT = {
   option_label: "Tailor Home Visit",
   display_price: 300,
-  note: "₹300 will be paid for the home visit.",
+  note: "₹300 home visit charge, adjustable in your total bill.",
 };
 
 /** Used when the DB is unreachable (e.g. during `next build` before the

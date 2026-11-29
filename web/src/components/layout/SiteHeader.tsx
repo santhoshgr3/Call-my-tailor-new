@@ -33,7 +33,19 @@ export function SiteHeader({
     home_label: site.nav?.home_label || "Home",
     collection_label: site.nav?.collection_label || "Collection",
     show_collection: site.nav?.show_collection !== false,
+    men_label: site.nav?.men_label || "Men Tailoring",
+    men_href: site.nav?.men_href || "",
+    women_label: site.nav?.women_label || "Women Tailoring",
+    women_href: site.nav?.women_href ?? "/women-wear",
   };
+  // Collection menu: split the top-level categories into Men / Women tailoring
+  const womenSlugs = (site.nav?.women_slugs?.length ? site.nav.women_slugs : ["women-wear"]).map((x) => x.toLowerCase());
+  const womenMenu = menu.filter((m) => womenSlugs.includes(m.slug.toLowerCase()));
+  const menMenu = menu.filter((m) => !womenSlugs.includes(m.slug.toLowerCase()));
+  const collectionGroups = [
+    { key: "men", label: nav.men_label, href: nav.men_href, items: menMenu },
+    { key: "women", label: nav.women_label, href: nav.women_href, items: womenMenu },
+  ].filter((g) => g.items.length > 0);
   const logoSrc = site.logo || "/logo.png";
   const headerLinks = site.header_links?.length
     ? site.header_links
@@ -255,24 +267,40 @@ export function SiteHeader({
               {nav.collection_label} ▾
             </button>
             {collectionOpen && (
-              <div className="absolute left-0 top-full z-40 grid w-[860px] max-w-[calc(100vw-2rem)] grid-flow-row grid-cols-4 items-start gap-x-6 gap-y-3 border border-line bg-white p-5 shadow-pop">
-                {menu.map((m) => (
-                  <div key={m.id} className="mb-2">
-                    <Link
-                      href={m.href}
-                      className="block border-b border-line pb-1 text-[13px] font-bold uppercase text-brand-dark hover:text-brand"
-                    >
-                      {m.name}
-                    </Link>
-                    <ul className="mt-1 space-y-0.5">
-                      {m.children.map((c) => (
-                        <li key={c.id}>
-                          <Link href={c.href} className="text-[13px] text-muted hover:text-brand">
-                            {c.name}
+              <div className="absolute left-0 top-full z-40 w-[860px] max-w-[calc(100vw-2rem)] space-y-5 border border-line bg-white p-5 shadow-pop">
+                {collectionGroups.map((g) => (
+                  <div key={g.key}>
+                    {g.href ? (
+                      <Link
+                        href={g.href}
+                        className="mb-3 block bg-soft px-3 py-2 text-[13px] font-extrabold uppercase tracking-wide text-brand hover:text-brand-dark"
+                      >
+                        {g.label} ›
+                      </Link>
+                    ) : (
+                      <p className="mb-3 bg-soft px-3 py-2 text-[13px] font-extrabold uppercase tracking-wide text-brand">{g.label}</p>
+                    )}
+                    <div className="grid grid-cols-4 items-start gap-x-6 gap-y-3">
+                      {g.items.map((m) => (
+                        <div key={m.id} className="mb-2">
+                          <Link
+                            href={m.href}
+                            className="block border-b border-line pb-1 text-[13px] font-bold uppercase text-brand-dark hover:text-brand"
+                          >
+                            {m.name}
                           </Link>
-                        </li>
+                          <ul className="mt-1 space-y-0.5">
+                            {m.children.map((c) => (
+                              <li key={c.id}>
+                                <Link href={c.href} className="text-[13px] text-muted hover:text-brand">
+                                  {c.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ))}
-                    </ul>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -384,8 +412,16 @@ export function SiteHeader({
               ))}
             </ul>
 
-            <div className="mt-2 border-t border-line">
-              {menu.map((m) => (
+            {collectionGroups.map((g) => (
+            <div key={g.key} className="mt-2 border-t border-line">
+              {g.href ? (
+                <Link href={g.href} onClick={() => setMobileOpen(false)} className="block bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">
+                  {g.label}
+                </Link>
+              ) : (
+                <p className="bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">{g.label}</p>
+              )}
+              {g.items.map((m) => (
                 <details key={m.id} className="group border-b border-line/70">
                   <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-[15px] text-brand-dark">
                     <span aria-hidden className="text-brand-dark">➔</span>
@@ -411,6 +447,7 @@ export function SiteHeader({
                 </details>
               ))}
             </div>
+            ))}
 
             <div className="mt-3 grid grid-cols-2 gap-2 px-4 text-center text-[13px] text-muted">
               <Link href="/compare" onClick={() => setMobileOpen(false)} className="rounded border border-line bg-white py-3">

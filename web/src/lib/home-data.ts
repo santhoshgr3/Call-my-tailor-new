@@ -73,7 +73,7 @@ async function loadHomeData(): Promise<HomeData> {
       getRail("best", 10),
       getRail("new", 10),
       getRail("rating", 10),
-      db.fabricBrand.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
+      db.fabricBrand.findMany({ where: { isActive: true, logoUrl: { not: "" } }, orderBy: { sortOrder: "asc" } }),
       db.testimonial.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
       db.blogPost.findMany({
         where: { isPublished: true },

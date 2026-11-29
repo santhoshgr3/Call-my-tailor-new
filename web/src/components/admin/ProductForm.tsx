@@ -83,6 +83,17 @@ export function ProductForm({
     ? brandLogos.find((b) => b.name.trim().toLowerCase() === brandName.toLowerCase())?.logoUrl ?? ""
     : "";
   const shownLogo = brandLogo || inheritedLogo;
+  // set / clear the "Fabric Brand" item specific from the Brand dropdown
+  function setBrandSpec(name: string) {
+    setSpecs((p) => {
+      const isBrand = (x: SpecRow) => ["fabric brand", "brand"].includes(x.key.trim().toLowerCase());
+      const at = p.findIndex(isBrand);
+      const rest = p.filter((x, i) => !isBrand(x) || i === at); // keep only the first brand row
+      if (!name) return rest.filter((x) => !isBrand(x));
+      const row = { key: "Fabric Brand", value: name };
+      return at < 0 ? [row, ...rest] : rest.map((x) => (isBrand(x) ? row : x));
+    });
+  }
   const [options, setOptions] = useState<OptRow[]>(initial.options);
   const [catIds, setCatIds] = useState<string[]>(initial.categoryIds);
   const [tabs, setTabs] = useState<{ title: string; html: string }[]>(initial.customTabs);
@@ -333,6 +344,33 @@ export function ProductForm({
                 + Add specific
               </button>
             </div>
+          </div>
+
+          {/* Brand (cloth brand) */}
+          <div className="rounded-lg border border-line bg-white p-5">
+            <h2 className="font-bold">Brand</h2>
+            <p className="mb-3 mt-1 text-xs text-faint">
+              The cloth brand of this product (shown next to the price). Add or edit brands in{" "}
+              <a href="/admin/brands" target="_blank" className="font-semibold text-brand underline">
+                Admin → Brands
+              </a>
+              .
+            </p>
+            <select
+              value={brandName}
+              onChange={(e) => setBrandSpec(e.target.value)}
+              className={inputCls + " max-w-sm"}
+            >
+              <option value="">— No brand —</option>
+              {brandName && !brandLogos.some((b) => b.name.trim().toLowerCase() === brandName.toLowerCase()) && (
+                <option value={brandName}>{brandName} (not in brand list)</option>
+              )}
+              {brandLogos.map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Brand logo */}

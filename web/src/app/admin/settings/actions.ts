@@ -49,6 +49,14 @@ export async function saveGeneralSettings(fd: FormData) {
       home_label: str(fd, "nav_home_label") || "Home",
       collection_label: str(fd, "nav_collection_label") || "Collection",
       show_collection: fd.get("nav_show_collection") === "on",
+      men_label: str(fd, "nav_men_label") || "Men Tailoring",
+      men_href: str(fd, "nav_men_href"),
+      women_label: str(fd, "nav_women_label") || "Women Tailoring",
+      women_href: str(fd, "nav_women_href"),
+      women_slugs: str(fd, "nav_women_slugs")
+        .split(",")
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean),
     },
     store: {
       shipping_fee: Number.isFinite(fee) ? Math.max(0, fee) : 199,

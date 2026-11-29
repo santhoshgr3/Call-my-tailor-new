@@ -63,6 +63,21 @@ export default async function AdminSettings() {
                 <input type="checkbox" name="nav_show_collection" defaultChecked={site.nav?.show_collection !== false} className="h-4 w-4" />
                 Show the Collection mega-menu
               </label>
+              <Field label="Men section heading">
+                <input name="nav_men_label" defaultValue={site.nav?.men_label ?? "Men Tailoring"} className={inputCls} />
+              </Field>
+              <Field label="Men heading link (optional)">
+                <input name="nav_men_href" defaultValue={site.nav?.men_href ?? ""} className={inputCls} placeholder="/suit-blazer" />
+              </Field>
+              <Field label="Women section heading">
+                <input name="nav_women_label" defaultValue={site.nav?.women_label ?? "Women Tailoring"} className={inputCls} />
+              </Field>
+              <Field label="Women heading link (optional)">
+                <input name="nav_women_href" defaultValue={site.nav?.women_href ?? "/women-wear"} className={inputCls} />
+              </Field>
+              <Field label="Women categories (slugs, comma separated; all others go under Men)">
+                <input name="nav_women_slugs" defaultValue={(site.nav?.women_slugs ?? ["women-wear"]).join(", ")} className={inputCls} />
+              </Field>
             </div>
             <div>
               <span className="mb-1 block text-xs font-bold uppercase text-faint">
