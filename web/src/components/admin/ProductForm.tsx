@@ -95,6 +95,36 @@ export function ProductForm({
     });
   }
   const [options, setOptions] = useState<OptRow[]>(initial.options);
+  // "Brand" product option: the brands the customer can choose from on the product page
+  const isBrandOpt = (o: OptRow) => /^(select\s+)?brands?$/i.test(o.label.trim());
+  const brandOpt = options.find(isBrandOpt);
+  const brandChoiceNames = [
+    ...brandLogos.map((b) => b.name),
+    ...(brandOpt?.values.map((v) => v.label) ?? []).filter(
+      (l) => !brandLogos.some((b) => b.name.trim().toLowerCase() === l.trim().toLowerCase()),
+    ),
+  ];
+  function updateBrandOpt(fn: (o: OptRow) => OptRow | null) {
+    setOptions((p) => {
+      const at = p.findIndex(isBrandOpt);
+      const cur = at >= 0 ? p[at] : { label: "Brand", type: "radio", required: true, values: [] };
+      const next = fn(cur);
+      const keep = next && next.values.length ? next : null;
+      if (at < 0) return keep ? [...p, keep] : p;
+      return keep ? p.map((x, i) => (i === at ? keep : x)) : p.filter((_, i) => i !== at);
+    });
+  }
+  function toggleBrandChoice(name: string, on: boolean) {
+    updateBrandOpt((o) => ({
+      ...o,
+      values: on
+        ? [...o.values, { label: name, priceDelta: 0 }].sort(
+            (a, b) => brandChoiceNames.indexOf(a.label) - brandChoiceNames.indexOf(b.label),
+          )
+        : o.values.filter((v) => v.label !== name),
+    }));
+  }
+
   const [catIds, setCatIds] = useState<string[]>(initial.categoryIds);
   const [tabs, setTabs] = useState<{ title: string; html: string }[]>(initial.customTabs);
   const [related, setRelated] = useState<string[]>(initial.relatedIds);
@@ -493,11 +523,95 @@ export function ProductForm({
             </div>
           </div>
 
+          {/* Brands the customer can choose */}
+          <div className="rounded-lg border border-line bg-white p-5">
+            <h2 className="font-bold">Brands customer can choose</h2>
+            <p className="mb-3 mt-1 text-xs text-faint">
+              Tick the cloth brands offered for this product — the customer picks one on the product page. Add an
+              extra price for costlier brands if needed. Manage the brand list in{" "}
+              <a href="/admin/brands" target="_blank" className="font-semibold text-brand underline">
+                Admin → Brands
+              </a>
+              .
+            </p>
+            {brandChoiceNames.length === 0 ? (
+              <p className="text-sm text-muted">No brands yet — add them in Admin → Brands.</p>
+            ) : (
+              <>
+                <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                  {brandChoiceNames.map((name) => {
+                    const v = brandOpt?.values.find((x) => x.label === name);
+                    return (
+                      <div key={name} className="flex items-center gap-2">
+                        <label className="flex flex-1 items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={!!v}
+                            onChange={(e) => toggleBrandChoice(name, e.target.checked)}
+                            className="h-4 w-4"
+                          />
+                          {name}
+                        </label>
+                        {v && (
+                          <input
+                            type="number"
+                            value={v.priceDelta}
+                            onChange={(e) =>
+                              updateBrandOpt((o) => ({
+                                ...o,
+                                values: o.values.map((x) =>
+                                  x.label === name ? { ...x, priceDelta: Number(e.target.value) || 0 } : x,
+                                ),
+                              }))
+                            }
+                            title="Extra price for this brand (₹)"
+                            placeholder="+₹"
+                            className={inputCls + " !w-24 !py-1"}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-4 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBrandOpt((o) => ({
+                        ...o,
+                        values: brandChoiceNames.map(
+                          (n) => o.values.find((x) => x.label === n) ?? { label: n, priceDelta: 0 },
+                        ),
+                      }))
+                    }
+                    className="font-semibold text-brand"
+                  >
+                    Select all
+                  </button>
+                  <button type="button" onClick={() => updateBrandOpt(() => null)} className="font-semibold text-brand">
+                    Clear
+                  </button>
+                  {brandOpt && (
+                    <label className="flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={brandOpt.required}
+                        onChange={(e) => updateBrandOpt((o) => ({ ...o, required: e.target.checked }))}
+                      />
+                      Customer must choose a brand
+                    </label>
+                  )}
+                  <span className="text-faint">{brandOpt?.values.length ?? 0} selected</span>
+                </div>
+              </>
+            )}
+          </div>
+
           {/* Options */}
           <div className="rounded-lg border border-line bg-white p-5">
             <h2 className="mb-4 font-bold">Options</h2>
             <div className="space-y-4">
-              {options.map((o, i) => (
+              {options.map((o, i) => isBrandOpt(o) ? null : (
                 <div key={i} className="rounded border border-line p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <input

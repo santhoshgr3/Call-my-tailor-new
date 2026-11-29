@@ -65,6 +65,15 @@ export default async function ProductPage({
     .filter((s) => !["fabric brand", "brand", "weather type", "brand logo"].includes(s.key.trim().toLowerCase()))
     .slice(0, 5);
   // the product's own logo (Admin → product → Brand logo) wins; otherwise the brand list's logo
+  // logos for the brands the customer can choose (the "Brand" option)
+  const brandOpt = p.options.find((o) => /^(select\s+)?brands?$/i.test(o.label.trim()));
+  const brandLogoMap: Record<string, string> = {};
+  if (brandOpt?.values.length) {
+    const rows = await db.fabricBrand
+      .findMany({ where: { logoUrl: { not: "" } }, select: { name: true, logoUrl: true } })
+      .catch(() => []);
+    for (const r of rows) brandLogoMap[r.name.trim().toLowerCase()] = r.logoUrl;
+  }
   const brandLogo =
     spec("brand logo") ||
     (brand
@@ -164,6 +173,7 @@ export default async function ProductPage({
                 model={model}
                 brand={brand}
                 brandLogo={brandLogo}
+                brandLogos={brandLogoMap}
                 unit={unit}
                 whatsapp={site.contact?.whatsapp}
               />

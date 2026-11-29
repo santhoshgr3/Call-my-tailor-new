@@ -38,6 +38,9 @@ const SHARE = [
   { key: "whatsapp", label: "WhatsApp", bg: "#25d366", path: "M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.200zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 01-3.300-2.900c-.2-.4.2-.4.700-1.300.1-.2 0-.3 0-.5l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.300-.9.900-.9 2.200s.9 2.500 1 2.700c.1.200 1.800 2.800 4.500 3.900 1.700.7 2.400.8 3.200.7.500-.1 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.2-.2-.5-.3z" },
 ] as const;
 
+// the customer's "Brand" choice (Admin → product → Brands customer can choose)
+const isBrandLabel = (label: string) => /^(select\s+)?brands?$/i.test(label.trim());
+
 export function BuyBox({
   product,
   oldPrice,
@@ -48,6 +51,7 @@ export function BuyBox({
   model,
   brand,
   brandLogo,
+  brandLogos = {},
   unit,
   whatsapp,
 }: {
@@ -61,6 +65,8 @@ export function BuyBox({
   model?: string | null;
   brand?: string | null;
   brandLogo?: string | null;
+  /** brand name (lower-case) → logo URL, for the customer's Brand choice */
+  brandLogos?: Record<string, string>;
   unit?: string | null;
   whatsapp?: string;
 }) {
@@ -71,7 +77,10 @@ export function BuyBox({
   const [selected, setSelected] = useState<Record<string, string>>(() =>
     // "Customization Method" starts unselected so the customer chooses (no pre-selected home visit)
     Object.fromEntries(
-      options.map((o) => [o.label, /customization method/i.test(o.label) ? "" : (o.values[0]?.label ?? "")]),
+      options.map((o) => [
+        o.label,
+        /customization method/i.test(o.label) || isBrandLabel(o.label) ? "" : (o.values[0]?.label ?? ""),
+      ]),
     ),
   );
   const [added, setAdded] = useState(false);
@@ -87,6 +96,11 @@ export function BuyBox({
   const scheduleRef = useRef<HTMLInputElement>(null);
 
   const homeVisitSelected = Object.values(selected).some(isHomeVisit);
+  // once the customer picks a brand, the badge next to the price shows that brand
+  const brandOption = options.find((o) => isBrandLabel(o.label));
+  const chosenBrand = brandOption ? selected[brandOption.label] : "";
+  const shownBrand = chosenBrand || brand;
+  const shownBrandLogo = chosenBrand ? brandLogos[chosenBrand.trim().toLowerCase()] || null : brandLogo;
   const isMethodOption = (label: string) => /customization method/i.test(label);
   // the Monogram option is not offered on the storefront (whatever the customization method)
   const isHiddenOption = (label: string) => /monogram/i.test(label);
@@ -203,17 +217,17 @@ export function BuyBox({
           )}
         </ul>
 
-        {(brand || brandLogo) && (
+        {(shownBrand || shownBrandLogo) && (
           <div className="col-span-2 mt-3 justify-self-start sm:col-span-1 sm:mt-0 sm:justify-self-end">
             <span
-              title={brand ?? undefined}
+              title={shownBrand ?? undefined}
               className="flex min-h-[52px] min-w-[72px] items-center justify-center border border-line bg-white px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide text-brand-dark"
             >
-              {brandLogo ? (
+              {shownBrandLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={brandLogo} alt={brand || "Brand"} className="max-h-11 w-auto max-w-[110px] object-contain" />
+                <img src={shownBrandLogo} alt={shownBrand || "Brand"} className="max-h-11 w-auto max-w-[110px] object-contain" />
               ) : (
-                brand
+                shownBrand
               )}
             </span>
           </div>
@@ -252,7 +266,19 @@ export function BuyBox({
                       : "border-line bg-white text-muted hover:border-[#1f2d5a]"
                   }`}
                 >
-                  {v.label}
+                  {isBrandLabel(o.label) && brandLogos[v.label.trim().toLowerCase()] ? (
+                    <span className="flex items-center gap-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={brandLogos[v.label.trim().toLowerCase()]}
+                        alt=""
+                        className="h-6 w-auto max-w-[64px] object-contain"
+                      />
+                      {v.label}
+                    </span>
+                  ) : (
+                    v.label
+                  )}
                   {v.priceDelta ? ` (+${formatINR(v.priceDelta)})` : ""}
                 </button>
               );
