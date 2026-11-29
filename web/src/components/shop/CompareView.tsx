@@ -56,7 +56,7 @@ export function CompareView() {
               {items.map((p) => (
                 <td key={p.slug} className={`${cell} font-bold`}>
                   {formatINR(p.price)}
-                  {p.oldPrice ? (
+                  {p.oldPrice && p.oldPrice > p.price ? (
                     <span className="ml-2 text-xs font-normal text-faint line-through">{formatINR(p.oldPrice)}</span>
                   ) : null}
                 </td>

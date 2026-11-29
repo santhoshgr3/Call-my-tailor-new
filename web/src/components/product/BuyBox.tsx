@@ -180,18 +180,18 @@ export function BuyBox({
   return (
     <div className="space-y-5">
       {/* Price / stock / brand box */}
-      <div className="grid grid-cols-[auto_1fr] items-center gap-x-5 border-y border-line py-4 sm:grid-cols-[auto_1fr_auto]">
-        <div className="pr-1">
+      <div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-3 border-y border-line py-4 sm:grid-cols-[auto_1fr_auto] sm:gap-x-5">
+        <div className="min-w-0 pr-1">
           {homeVisitSelected ? (
             <>
-              <p className="text-[28px] font-bold leading-none text-ink">{formatINR(homeVisit.display_price)}</p>
+              <p className="text-[24px] font-bold leading-none text-ink sm:text-[28px]">{formatINR(homeVisit.display_price)}</p>
               <p className="mt-1.5 text-[15px] text-faint">Home Visit Charge</p>
             </>
           ) : (
             <>
-              <p className="flex items-baseline gap-2 text-[28px] font-bold leading-none text-ink">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[24px] font-bold leading-none text-ink sm:text-[28px]">
                 {formatINR(effectivePrice)}
-                {oldPrice ? (
+                {oldPrice && oldPrice > effectivePrice ? (
                   <span className="text-sm font-normal text-faint line-through">{formatINR(oldPrice)}</span>
                 ) : null}
               </p>
@@ -200,7 +200,7 @@ export function BuyBox({
           )}
         </div>
 
-        <ul className="space-y-0.5 border-l border-line pl-5 text-xs text-ink">
+        <ul className="min-w-0 space-y-0.5 break-words border-l border-line pl-3 text-xs text-ink sm:pl-5">
           <li className={`flex items-center gap-1.5 font-bold uppercase ${inStock ? "text-green-600" : "text-brand"}`}>
             <span aria-hidden>{inStock ? "✓" : "✕"}</span>
             {inStock ? "In stock" : "Out of stock"}

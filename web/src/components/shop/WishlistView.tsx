@@ -41,7 +41,7 @@ export function WishlistView() {
               {p.sku && <p className="text-xs text-faint">SKU: {p.sku}</p>}
               <p className="mt-1 font-bold">
                 {formatINR(p.price)}
-                {p.oldPrice ? (
+                {p.oldPrice && p.oldPrice > p.price ? (
                   <span className="ml-2 text-xs font-normal text-faint line-through">{formatINR(p.oldPrice)}</span>
                 ) : null}
                 <span className="ml-2 text-xs font-normal text-faint">

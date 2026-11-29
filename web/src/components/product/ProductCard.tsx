@@ -8,7 +8,7 @@ export function ProductCard({ p, compact = false }: { p: TCard; compact?: boolea
   const img = p.images[0]?.url || "/img/placeholder.svg";
   const hover = p.images[1]?.url;
   return (
-    <div className="group relative flex flex-col border border-line bg-white transition-shadow hover:shadow-pop">
+    <div className="group relative flex min-w-0 flex-col border border-line bg-white transition-shadow hover:shadow-pop">
       {p.isNewArrival && (
         <span className="absolute left-0 top-3 z-10 bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
           New
@@ -73,9 +73,9 @@ export function ProductCard({ p, compact = false }: { p: TCard; compact?: boolea
         >
           {p.name}
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2">
           <span className="text-[15px] font-bold text-brand">{formatINR(p.price)}</span>
-          {p.oldPrice ? (
+          {p.oldPrice && p.oldPrice > p.price ? (
             <span className="text-xs text-faint line-through">{formatINR(p.oldPrice)}</span>
           ) : null}
         </div>
