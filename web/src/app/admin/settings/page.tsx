@@ -56,23 +56,20 @@ export default async function AdminSettings() {
               <Field label="Home link">
                 <input name="nav_home_label" defaultValue={site.nav?.home_label ?? "Home"} className={inputCls} />
               </Field>
-              <Field label="Collection menu">
-                <input name="nav_collection_label" defaultValue={site.nav?.collection_label ?? "Collection"} className={inputCls} />
-              </Field>
               <label className="flex items-center gap-2 text-sm sm:col-span-3">
                 <input type="checkbox" name="nav_show_collection" defaultChecked={site.nav?.show_collection !== false} className="h-4 w-4" />
-                Show the Collection mega-menu
+                Show the Men / Women menus
               </label>
-              <Field label="Men section heading">
-                <input name="nav_men_label" defaultValue={site.nav?.men_label ?? "Men Tailoring"} className={inputCls} />
+              <Field label="Men menu name">
+                <input name="nav_men_label" defaultValue={site.nav?.men_label ?? "Men"} className={inputCls} />
               </Field>
-              <Field label="Men heading link (optional)">
+              <Field label="Men menu link (optional)">
                 <input name="nav_men_href" defaultValue={site.nav?.men_href ?? ""} className={inputCls} placeholder="/suit-blazer" />
               </Field>
-              <Field label="Women section heading">
-                <input name="nav_women_label" defaultValue={site.nav?.women_label ?? "Women Tailoring"} className={inputCls} />
+              <Field label="Women menu name">
+                <input name="nav_women_label" defaultValue={site.nav?.women_label ?? "Women"} className={inputCls} />
               </Field>
-              <Field label="Women heading link (optional)">
+              <Field label="Women menu link (optional)">
                 <input name="nav_women_href" defaultValue={site.nav?.women_href ?? "/women-wear"} className={inputCls} />
               </Field>
               <Field label="Women categories (slugs, comma separated; all others go under Men)">

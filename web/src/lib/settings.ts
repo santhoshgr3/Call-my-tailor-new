@@ -82,7 +82,6 @@ export type SiteConfig = {
   nav?: {
     all_categories_label?: string;
     home_label?: string;
-    collection_label?: string;
     show_collection?: boolean;
     /** Collection menu split: heading labels/links and which top-level category slugs are women's */
     men_label?: string;
@@ -107,11 +106,10 @@ export type SiteConfig = {
 export const DEFAULT_NAV = {
   all_categories_label: "All Categories",
   home_label: "Home",
-  collection_label: "Collection",
   show_collection: true,
-  men_label: "Men Tailoring",
+  men_label: "Men",
   men_href: "",
-  women_label: "Women Tailoring",
+  women_label: "Women",
   women_href: "/women-wear",
   women_slugs: ["women-wear"],
 };

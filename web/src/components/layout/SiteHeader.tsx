@@ -26,19 +26,19 @@ export function SiteHeader({
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collectionOpen, setCollectionOpen] = useState(false);
+  // which of the Men / Women dropdowns is open
+  const [openGroup, setOpenGroup] = useState("");
 
   const nav = {
     all_categories_label: site.nav?.all_categories_label || "All Categories",
     home_label: site.nav?.home_label || "Home",
-    collection_label: site.nav?.collection_label || "Collection",
     show_collection: site.nav?.show_collection !== false,
-    men_label: site.nav?.men_label || "Men Tailoring",
+    men_label: site.nav?.men_label || "Men",
     men_href: site.nav?.men_href || "",
-    women_label: site.nav?.women_label || "Women Tailoring",
+    women_label: site.nav?.women_label || "Women",
     women_href: site.nav?.women_href ?? "/women-wear",
   };
-  // Collection menu: split the top-level categories into Men / Women tailoring
+  // header menus: split the top-level categories into Men / Women
   const womenSlugs = (site.nav?.women_slugs?.length ? site.nav.women_slugs : ["women-wear"]).map((x) => x.toLowerCase());
   const womenMenu = menu.filter((m) => womenSlugs.includes(m.slug.toLowerCase()));
   const menMenu = menu.filter((m) => !womenSlugs.includes(m.slug.toLowerCase()));
@@ -113,11 +113,21 @@ export function SiteHeader({
           </form>
         </div>
         <nav className="no-scrollbar flex gap-5 overflow-x-auto whitespace-nowrap border-y border-line bg-white px-4 text-[13px] font-medium text-brand-dark">
-          {nav.show_collection && (
-            <button type="button" onClick={() => setMobileOpen(true)} className="py-2.5">
-              {nav.collection_label}
-            </button>
-          )}
+          {nav.show_collection &&
+            collectionGroups.map((g) => (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => {
+                  setMobileOpen(true);
+                  // jump to this section once the drawer is on screen
+                  setTimeout(() => document.getElementById(`menu-${g.key}`)?.scrollIntoView({ block: "start" }), 50);
+                }}
+                className="py-2.5"
+              >
+                {g.label}
+              </button>
+            ))}
           {headerLinks.map((l) => (
             <a key={l.href + l.label} href={l.href} className="py-2.5">
               {l.label}
@@ -257,30 +267,38 @@ export function SiteHeader({
             {nav.home_label}
           </Link>
 
-          {nav.show_collection && (
-          <div
-            className="relative"
-            onMouseEnter={() => setCollectionOpen(true)}
-            onMouseLeave={() => setCollectionOpen(false)}
-          >
-            <button className="flex h-11 items-center gap-1 px-4 text-xs font-bold uppercase text-brand-dark hover:text-brand">
-              {nav.collection_label} ▾
-            </button>
-            {collectionOpen && (
-              <div className="absolute left-0 top-full z-40 w-[860px] max-w-[calc(100vw-2rem)] space-y-5 border border-line bg-white p-5 shadow-pop">
-                {collectionGroups.map((g) => (
-                  <div key={g.key}>
-                    {g.href ? (
-                      <Link
-                        href={g.href}
-                        className="mb-3 block bg-soft px-3 py-2 text-[13px] font-extrabold uppercase tracking-wide text-brand hover:text-brand-dark"
-                      >
-                        {g.label} ›
-                      </Link>
-                    ) : (
-                      <p className="mb-3 bg-soft px-3 py-2 text-[13px] font-extrabold uppercase tracking-wide text-brand">{g.label}</p>
-                    )}
-                    <div className="grid grid-cols-4 items-start gap-x-6 gap-y-3">
+          {nav.show_collection &&
+            collectionGroups.map((g) => {
+              const cols = Math.min(4, g.items.length);
+              return (
+                <div
+                  key={g.key}
+                  className="relative"
+                  onMouseEnter={() => setOpenGroup(g.key)}
+                  onMouseLeave={() => setOpenGroup("")}
+                  onFocus={() => setOpenGroup(g.key)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) setOpenGroup("");
+                  }}
+                >
+                  {g.href ? (
+                    <Link href={g.href} className="flex h-11 items-center gap-1 px-4 text-xs font-bold uppercase text-brand-dark hover:text-brand">
+                      {g.label} ▾
+                    </Link>
+                  ) : (
+                    <button type="button" className="flex h-11 items-center gap-1 px-4 text-xs font-bold uppercase text-brand-dark hover:text-brand">
+                      {g.label} ▾
+                    </button>
+                  )}
+                  {openGroup === g.key && (
+                    <div
+                      className="absolute left-0 top-full z-40 grid items-start gap-x-6 gap-y-3 border border-line bg-white p-5 shadow-pop"
+                      style={{
+                        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+                        width: cols * 180 + 40,
+                        maxWidth: "calc(100vw - 22rem)",
+                      }}
+                    >
                       {g.items.map((m) => (
                         <div key={m.id} className="mb-2">
                           <Link
@@ -301,12 +319,10 @@ export function SiteHeader({
                         </div>
                       ))}
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          )}
+                  )}
+                </div>
+              );
+            })}
 
           {headerLinks.map((l) => (
             <a
@@ -413,7 +429,7 @@ export function SiteHeader({
             </ul>
 
             {collectionGroups.map((g) => (
-            <div key={g.key} className="mt-2 border-t border-line">
+            <div key={g.key} id={`menu-${g.key}`} className="mt-2 border-t border-line">
               {g.href ? (
                 <Link href={g.href} onClick={() => setMobileOpen(false)} className="block bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">
                   {g.label}
