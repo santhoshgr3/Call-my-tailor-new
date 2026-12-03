@@ -72,6 +72,7 @@ export async function saveGeneralSettings(fd: FormData) {
       newsletter_subtext: str(fd, "pt_newsletter_subtext"),
       gallery_heading: str(fd, "pt_gallery_heading"),
     },
+    women_price_caption: str(fd, "women_price_caption"),
     home_visit: {
       option_label: str(fd, "hv_label") || DEFAULT_HOME_VISIT.option_label,
       display_price: Number.isFinite(displayPrice) ? Math.max(0, displayPrice) : DEFAULT_HOME_VISIT.display_price,

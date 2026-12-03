@@ -73,7 +73,10 @@ export function ProductForm({
   const [images, setImages] = useState<ImageRow[]>(initial.images);
   // the product's own brand logo is kept as a "Brand Logo" item-specific but edited in its own box
   const isLogoSpec = (s: SpecRow) => s.key.trim().toLowerCase() === "brand logo";
-  const [specs, setSpecs] = useState<SpecRow[]>(initial.specs.filter((s) => !isLogoSpec(s)));
+  // so is the line under the price
+  const isCaptionSpec = (s: SpecRow) => s.key.trim().toLowerCase() === "price caption";
+  const [priceCaption, setPriceCaption] = useState(initial.specs.find(isCaptionSpec)?.value ?? "");
+  const [specs, setSpecs] = useState<SpecRow[]>(initial.specs.filter((s) => !isLogoSpec(s) && !isCaptionSpec(s)));
   const [brandLogo, setBrandLogo] = useState(initial.specs.find(isLogoSpec)?.value ?? "");
   const [logoBusy, setLogoBusy] = useState(false);
   // the logo the product page falls back to: the one for this product's Fabric Brand
@@ -164,7 +167,11 @@ export function ProductForm({
       <input
         type="hidden"
         name="specs"
-        value={JSON.stringify(brandLogo.trim() ? [...specs, { key: "Brand Logo", value: brandLogo.trim() }] : specs)}
+        value={JSON.stringify([
+          ...specs,
+          ...(brandLogo.trim() ? [{ key: "Brand Logo", value: brandLogo.trim() }] : []),
+          ...(priceCaption.trim() ? [{ key: "Price Caption", value: priceCaption.trim() }] : []),
+        ])}
       />
       <input type="hidden" name="options" value={JSON.stringify(options)} />
       <input type="hidden" name="categoryIds" value={JSON.stringify(catIds)} />
@@ -217,6 +224,18 @@ export function ProductForm({
                   type="number"
                   min={0}
                   defaultValue={initial.oldPrice || ""}
+                  className={inputCls}
+                />
+              </Field>
+              <Field
+                label="Caption under price"
+                hint="Empty = women's products show the line from Site Settings. Type - to show nothing."
+              >
+                <input
+                  value={priceCaption}
+                  onChange={(e) => setPriceCaption(e.target.value)}
+                  maxLength={120}
+                  placeholder="e.g. Only Stitching Price"
                   className={inputCls}
                 />
               </Field>

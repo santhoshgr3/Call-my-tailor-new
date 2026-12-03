@@ -70,6 +70,8 @@ export type SiteConfig = {
     display_price: number;
     note: string;
   };
+  /** line under the price of every women's product, unless the product has its own caption */
+  women_price_caption?: string;
   store?: {
     shipping_fee: number;
     free_shipping_over: number;
@@ -113,6 +115,8 @@ export const DEFAULT_NAV = {
   women_href: "/women-wear",
   women_slugs: ["women-wear"],
 };
+
+export const DEFAULT_WOMEN_PRICE_CAPTION = "Only Stitching Price";
 
 export const DEFAULT_STORE = { shipping_fee: 199, free_shipping_over: 4999 };
 

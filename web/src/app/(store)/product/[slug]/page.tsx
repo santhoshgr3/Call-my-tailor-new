@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getProductBySlug, getRelatedProducts, getChosenRelated } from "@/lib/catalog";
 import { pageTitle } from "@/lib/seo";
-import { getSiteConfig, DEFAULT_HOME_VISIT } from "@/lib/settings";
+import { getSiteConfig, DEFAULT_HOME_VISIT, DEFAULT_WOMEN_PRICE_CAPTION } from "@/lib/settings";
 import { getPlugins } from "@/lib/plugins";
 import { ProductJsonLd } from "@/components/plugins/PluginScripts";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -56,13 +56,23 @@ export default async function ProductPage({
   const spec = (...keys: string[]) =>
     p.specs.find((s) => keys.includes(s.key.trim().toLowerCase()))?.value || null;
   const brand = spec("fabric brand", "brand");
+  // line under the price: the product's own caption ("-" = none), else the women's default
+  const womenSlugs = (site.nav?.women_slugs?.length ? site.nav.women_slugs : ["women-wear"]).map((x) => x.toLowerCase());
+  const isWomens = p.categories.some(({ category: c }) =>
+    [c.slug, c.parent?.slug].some((x) => x && womenSlugs.includes(x.toLowerCase())),
+  );
+  const ownCaption = spec("price caption")?.trim();
+  const priceCaption =
+    ownCaption === "-"
+      ? ""
+      : ownCaption || (isWomens ? site.women_price_caption ?? DEFAULT_WOMEN_PRICE_CAPTION : "");
   const model = spec("model", "model no", "model number");
   const unit = p.options.some((o) => /cut length|length|meter|metre/i.test(o.label)) ? "Per Meter" : null;
   // The Specifications tab shows at most 5 rows. "Fabric Brand" is dropped first since
   // it's already shown in the brand badge next to the price, and "Weather Type" is dropped
   // as it's rarely useful; any further overflow is trimmed from the end.
   const visibleSpecs = p.specs
-    .filter((s) => !["fabric brand", "brand", "weather type", "brand logo"].includes(s.key.trim().toLowerCase()))
+    .filter((s) => !["fabric brand", "brand", "weather type", "brand logo", "price caption"].includes(s.key.trim().toLowerCase()))
     .slice(0, 5);
   // the product's own logo (Admin → product → Brand logo) wins; otherwise the brand list's logo
   // logos for the brands the customer can choose (the "Brand" option)
@@ -174,6 +184,7 @@ export default async function ProductPage({
                 brand={brand}
                 brandLogo={brandLogo}
                 brandLogos={brandLogoMap}
+                priceCaption={priceCaption}
                 unit={unit}
                 whatsapp={site.contact?.whatsapp}
               />

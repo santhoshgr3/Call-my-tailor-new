@@ -52,6 +52,7 @@ export function BuyBox({
   brand,
   brandLogo,
   brandLogos = {},
+  priceCaption,
   unit,
   whatsapp,
 }: {
@@ -67,6 +68,8 @@ export function BuyBox({
   brandLogo?: string | null;
   /** brand name (lower-case) → logo URL, for the customer's Brand choice */
   brandLogos?: Record<string, string>;
+  /** short line under the price, e.g. "Only Stitching Price" */
+  priceCaption?: string;
   unit?: string | null;
   whatsapp?: string;
 }) {
@@ -195,6 +198,7 @@ export function BuyBox({
                   <span className="text-sm font-normal text-faint line-through">{formatINR(oldPrice)}</span>
                 ) : null}
               </p>
+              {priceCaption && <p className="mt-2 text-[15px] font-semibold text-brand">{priceCaption}</p>}
               {unit && <p className="mt-1.5 text-[15px] text-faint">{unit}</p>}
             </>
           )}

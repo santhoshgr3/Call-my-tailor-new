@@ -1,4 +1,4 @@
-import { getSetting, getSiteConfig, DEFAULT_HOME_VISIT, DEFAULT_STORE, DEFAULT_PAGE_TEXT } from "@/lib/settings";
+import { getSetting, getSiteConfig, DEFAULT_HOME_VISIT, DEFAULT_WOMEN_PRICE_CAPTION, DEFAULT_STORE, DEFAULT_PAGE_TEXT } from "@/lib/settings";
 import { PageHeader, Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 import { ImageField } from "@/components/admin/ImageField";
 import { Repeater, StringList } from "@/components/admin/Repeater";
@@ -180,6 +180,20 @@ export default async function AdminSettings() {
               <input name="hv_note" defaultValue={hv.note} className={inputCls} />
             </Field>
           </div>
+        </Card>
+
+        <Card>
+          <h2 className="mb-1 font-bold">Women&apos;s products: line under the price</h2>
+          <p className="mb-4 text-xs text-faint">
+            Shown on every women&apos;s product. A product&apos;s own caption (Products → edit) replaces it. Leave empty
+            to show nothing.
+          </p>
+          <input
+            name="women_price_caption"
+            maxLength={120}
+            defaultValue={site.women_price_caption ?? DEFAULT_WOMEN_PRICE_CAPTION}
+            className={inputCls}
+          />
         </Card>
 
         <Card>

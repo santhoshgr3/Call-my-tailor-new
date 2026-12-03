@@ -26,7 +26,7 @@ export function CompareView() {
   }
 
   const keys = Array.from(new Set(items.flatMap((p) => p.specs.map((s) => s.key)))).filter(
-    (k) => k.trim().toLowerCase() !== "brand logo", // an image address, not a spec to compare
+    (k) => !["brand logo", "price caption"].includes(k.trim().toLowerCase()), // not specs to compare
   );
   const specOf = (p: (typeof items)[number], k: string) => p.specs.find((s) => s.key === k)?.value ?? "—";
   const cell = "border border-line p-3 align-top";
