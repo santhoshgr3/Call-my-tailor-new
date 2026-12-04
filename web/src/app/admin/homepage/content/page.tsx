@@ -42,7 +42,7 @@ export default async function HomepageContent() {
               <input name="t_specialization" defaultValue={T.specialization ?? ""} placeholder="Our Specialization" className={inputCls} />
             </Field>
             <Field label="Order by category">
-              <input name="t_order_by_category" defaultValue={T.order_by_category ?? ""} placeholder="Order by Category" className={inputCls} />
+              <input name="t_order_by_category" defaultValue={T.order_by_category ?? ""} placeholder="Featured Category" className={inputCls} />
             </Field>
             <Field label="Why choose us">
               <input name="t_why_choose_us" defaultValue={T.why_choose_us ?? ""} placeholder="Why Choose Us" className={inputCls} />

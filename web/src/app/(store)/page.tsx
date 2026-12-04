@@ -163,7 +163,7 @@ export default async function HomePage() {
             <div>
               <div className="section-head">
                 <h2 className="text-brand-dark">
-                  {T.order_by_category || site.section_titles?.[2] || "Order by Category"}
+                  {T.order_by_category || site.section_titles?.[2] || "Featured Category"}
                 </h2>
               </div>
               <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1">
@@ -171,17 +171,17 @@ export default async function HomePage() {
                   <Link
                     key={o.slug}
                     href={`/${o.slug}`}
-                    className="group w-[44%] shrink-0 border border-line bg-white text-center sm:w-[31%] md:w-[23%] lg:w-[13.6%]"
+                    className="group w-[44%] shrink-0 overflow-hidden rounded-sm bg-white text-center shadow-card sm:w-[31%] md:w-[23%] lg:w-[15%]"
                   >
-                    <span className="relative block aspect-[3/4] w-full overflow-hidden bg-soft">
+                    <span className="relative block aspect-[175/226] w-full overflow-hidden bg-soft">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={o.image}
                         alt={o.label}
-                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                        className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                       />
                     </span>
-                    <span className="block border-t border-line bg-soft px-1 py-2 text-[12px] font-semibold uppercase text-ink group-hover:text-brand">
+                    <span className="block px-1 py-2 text-[15px] text-ink group-hover:text-brand">
                       {o.label}
                     </span>
                   </Link>
