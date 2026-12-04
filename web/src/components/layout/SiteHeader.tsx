@@ -94,7 +94,7 @@ export function SiteHeader({
           </button>
           <Link href="/" aria-label={site.brand || "Call My Tailor"} className="shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logoSrc} alt={site.brand || "Call My Tailor"} width={160} height={57} className="h-9 w-auto" />
+            <img src={logoSrc} alt={site.brand || "Call My Tailor"} width={160} height={63} className="h-10 w-auto" />
           </Link>
           <form onSubmit={submitSearch} className="ml-auto flex min-w-0 flex-1 items-stretch rounded border border-line bg-white">
             <input
@@ -149,8 +149,8 @@ export function SiteHeader({
             src={logoSrc}
             alt={site.brand || "Call My Tailor"}
             width={200}
-            height={71}
-            className="h-12 w-auto"
+            height={79}
+            className="h-16 w-auto"
           />
         </Link>
 
@@ -385,7 +385,7 @@ export function SiteHeader({
             <div className="flex items-start justify-between px-4 pt-4">
               <Link href="/" onClick={() => setMobileOpen(false)} aria-label="Home">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={logoSrc} alt={site.brand || "Call My Tailor"} width={200} height={71} className="h-12 w-auto" />
+                <img src={logoSrc} alt={site.brand || "Call My Tailor"} width={200} height={79} className="h-12 w-auto" />
               </Link>
               <button type="button" aria-label="Close menu" onClick={() => setMobileOpen(false)} className="p-1 text-3xl leading-none text-brand-dark">
                 ×
