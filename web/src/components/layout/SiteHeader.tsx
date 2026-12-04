@@ -26,6 +26,8 @@ export function SiteHeader({
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  // phones: the search box only shows after tapping the search icon
+  const [searchOpen, setSearchOpen] = useState(false);
   // which of the Men / Women dropdowns is open
   const [openGroup, setOpenGroup] = useState("");
 
@@ -84,7 +86,7 @@ export function SiteHeader({
         </div>
       </div>
 
-      {/* mobile header: menu | logo | search, then a scrolling quick-links strip */}
+      {/* mobile header: menu | logo | search, wishlist and cart icons, then a scrolling quick-links strip */}
       <div className="md:hidden">
         <div className="flex items-center gap-2 px-3 py-2">
           <button type="button" aria-label="Menu" onClick={() => setMobileOpen(true)} className="shrink-0 p-1.5 text-brand-dark">
@@ -96,22 +98,64 @@ export function SiteHeader({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={logoSrc} alt={site.brand || "Call My Tailor"} width={160} height={63} className="h-10 w-auto" />
           </Link>
-          <form onSubmit={submitSearch} className="ml-auto flex min-w-0 flex-1 items-stretch rounded border border-line bg-white">
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Search"
-              aria-label="Search products"
-              className="min-w-0 flex-1 bg-transparent px-2.5 py-1.5 text-sm outline-none"
-            />
-            <button type="submit" aria-label="Search" className="grid w-9 shrink-0 place-items-center text-brand-dark">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <div className="ml-auto flex shrink-0 items-center text-brand-dark">
+            <button
+              type="button"
+              aria-label="Search"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen((o) => !o)}
+              className={`grid h-10 w-10 place-items-center ${searchOpen ? "text-brand" : ""}`}
+            >
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden>
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="M16 16l4.5 4.5" />
               </svg>
             </button>
-          </form>
+            <Link href="/wishlist" aria-label="Wish list" className="relative grid h-10 w-10 place-items-center">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden>
+                <path d="M12 20.5s-7.500-4.600-9.200-9.200C1.700 8 3.800 4.800 7 4.800c2 0 3.700 1.100 5 3 1.300-1.900 3-3 5-3 3.200 0 5.300 3.200 4.200 6.500-1.700 4.600-9.200 9.200-9.200 9.200z" />
+              </svg>
+              {wishlist.length > 0 && (
+                <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+                  {wishlist.length}
+                </span>
+              )}
+            </Link>
+            <button type="button" aria-label="Open cart" onClick={() => setDrawerOpen(true)} className="relative grid h-10 w-10 place-items-center">
+              <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M2 3h2.5l2.6 11.2a1.5 1.5 0 001.5 1.1h8.6a1.5 1.5 0 001.5-1.1L20.5 7H5.4" />
+                <circle cx="9.5" cy="19.5" r="1.5" />
+                <circle cx="17" cy="19.5" r="1.5" />
+              </svg>
+              {count > 0 && (
+                <span className="absolute right-0 top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand px-1 text-[9px] font-bold text-white">
+                  {count}
+                </span>
+              )}
+            </button>
+          </div>
         </div>
+        {searchOpen && (
+          <form
+            onSubmit={(e) => {
+              submitSearch(e);
+              setSearchOpen(false);
+            }}
+            className="mx-3 mb-2 flex items-stretch rounded border border-line bg-white"
+          >
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search products"
+              aria-label="Search products"
+              className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none"
+            />
+            <button type="submit" className="bg-brand px-4 text-xs font-bold uppercase text-white">
+              Go
+            </button>
+          </form>
+        )}
         <nav className="no-scrollbar flex gap-5 overflow-x-auto whitespace-nowrap border-y border-line bg-white px-4 text-[13px] font-medium text-brand-dark">
           {nav.show_collection &&
             collectionGroups.map((g) => (
