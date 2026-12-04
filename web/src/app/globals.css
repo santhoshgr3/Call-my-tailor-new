@@ -289,3 +289,11 @@
 @media (min-width: 768px) {
   .section-title, .section-head h2 { font-size: 20px; }
 }
+
+/* footer link columns on phones: + / − on the heading, links shown when open */
+.footer-sign::before { content: "+"; }
+@media (max-width: 1023px) {
+  input[id^="footer-col-"]:checked ~ label .footer-sign::before { content: "−"; }
+  input[id^="footer-col-"]:checked ~ div { display: block; }
+  input[id^="footer-col-"]:focus-visible ~ label { outline: 2px solid var(--color-brand); }
+}

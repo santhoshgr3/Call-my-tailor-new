@@ -89,12 +89,20 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
           )}
         </div>
 
-        {columns.map((col) => (
-          <div key={col.title}>
-            <h5 className="relative mb-4 pb-2 text-sm font-bold uppercase text-white after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-8 after:bg-brand">
-              {col.title}
+        {/* phones: each column opens and closes from its heading; computers: always open */}
+        {columns.map((col, i) => (
+          <div key={col.title} className="max-lg:-my-4 max-lg:border-b max-lg:border-white/10">
+            <input type="checkbox" id={`footer-col-${i}`} className="sr-only lg:hidden" />
+            <h5 className="relative text-sm font-bold uppercase text-white lg:mb-4 lg:pb-2 lg:after:absolute lg:after:bottom-0 lg:after:left-0 lg:after:h-[2px] lg:after:w-8 lg:after:bg-brand">
+              <span className="max-lg:hidden">{col.title}</span>
             </h5>
-            <FooterLinkList links={col.links} />
+            <label htmlFor={`footer-col-${i}`} className="flex cursor-pointer items-center justify-between py-3.5 text-sm font-bold uppercase text-white lg:hidden">
+              {col.title}
+              <span aria-hidden className="footer-sign text-xl font-normal leading-none text-white/60" />
+            </label>
+            <div className="hidden pb-4 lg:block lg:pb-0">
+              <FooterLinkList links={col.links} />
+            </div>
           </div>
         ))}
 
