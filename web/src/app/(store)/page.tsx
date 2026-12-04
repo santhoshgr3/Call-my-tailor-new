@@ -256,7 +256,18 @@ export default async function HomePage() {
           <div className="container-cmt relative flex flex-col items-start gap-6 py-10 md:flex-row md:items-center md:justify-between">
             <div className="max-w-2xl">
               <h2 className="font-script text-4xl leading-tight text-white md:text-5xl">
-                {site.made_cta.title}
+                {/* one line per phrase: split on a typed line break, else on the comma */}
+                {(site.made_cta.title.includes("\n")
+                  ? site.made_cta.title.split("\n")
+                  : site.made_cta.title.split(/,\s*/)
+                )
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                  .map((line, i) => (
+                    <span key={i} className="block">
+                      {line}
+                    </span>
+                  ))}
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-white/90">
                 {site.made_cta.text}
