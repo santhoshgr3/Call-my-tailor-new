@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { resolveCategory, getCategoryProducts, getCategoryFacets, type SortKey } from "@/lib/catalog";
 import { ProductCard, ProductListRow } from "@/components/product/ProductCard";
-import { Pagination } from "@/components/catalog/Pagination";
+import { LoadMore } from "@/components/catalog/LoadMore";
+import { shownCount } from "@/lib/load-more";
 import { SortSelect } from "@/components/catalog/SortSelect";
 import { PriceRangeSlider } from "@/components/catalog/PriceRangeSlider";
 import { pageTitle } from "@/lib/seo";
@@ -102,9 +103,8 @@ async function CategoryView({
   sp: Search;
   basePath: string;
 }) {
-  const page = Math.max(1, parseInt((sp.page as string) || "1", 10) || 1);
   const sort = ((sp.sort as string) || "default") as SortKey;
-  const perPage = [15, 25, 50, 75, 100].includes(Number(sp.show)) ? Number(sp.show) : 15;
+  const shown = shownCount(sp.n);
   const minPrice = sp.min ? Number(sp.min) : undefined;
   const maxPrice = sp.max ? Number(sp.max) : undefined;
   const q = (sp.q as string) || "";
@@ -128,8 +128,8 @@ async function CategoryView({
   const [result, facets] = await Promise.all([
     getCategoryProducts({
       categoryId: cat.id,
-      page,
-      perPage,
+      page: 1,
+      perPage: shown,
       sort,
       minPrice,
       maxPrice,
@@ -140,26 +140,9 @@ async function CategoryView({
     getCategoryFacets(cat.id),
   ]);
 
-  const makeHref = (p: number) => {
-    const params = new URLSearchParams();
-    if (sort !== "default") params.set("sort", sort);
-    if (perPage !== 15) params.set("show", String(perPage));
-    if (minPrice != null) params.set("min", String(minPrice));
-    if (maxPrice != null) params.set("max", String(maxPrice));
-    if (q) params.set("q", q);
-    if (manufacturer) params.set("mfr", manufacturer);
-    if (weaveOnly) params.set("weave", "1");
-    if (cols !== 4) params.set("cols", String(cols));
-    if (listView) params.set("view", "list");
-    if (p > 1) params.set("page", String(p));
-    const qs = params.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
-  };
-
   const colsHref = (c: number) => {
     const params = new URLSearchParams();
     if (sort !== "default") params.set("sort", sort);
-    if (perPage !== 15) params.set("show", String(perPage));
     if (minPrice != null) params.set("min", String(minPrice));
     if (maxPrice != null) params.set("max", String(maxPrice));
     if (q) params.set("q", q);
@@ -175,7 +158,6 @@ async function CategoryView({
   const viewHref = (list: boolean) => {
     const params = new URLSearchParams();
     if (sort !== "default") params.set("sort", sort);
-    if (perPage !== 15) params.set("show", String(perPage));
     if (minPrice != null) params.set("min", String(minPrice));
     if (maxPrice != null) params.set("max", String(maxPrice));
     if (q) params.set("q", q);
@@ -186,9 +168,6 @@ async function CategoryView({
     const qs = params.toString();
     return qs ? `${basePath}?${qs}` : basePath;
   };
-
-  const from = result.total === 0 ? 0 : (page - 1) * perPage + 1;
-  const to = Math.min(result.total, page * perPage);
 
   const gridColsClass: Record<number, string> = {
     2: "grid-cols-2",
@@ -286,7 +265,7 @@ async function CategoryView({
             <span aria-hidden>☰</span> Sidebar
           </label>
           <div className="min-w-0 flex-1">
-            <SortSelect sort={sort} perPage={perPage} compact />
+            <SortSelect sort={sort} compact />
           </div>
         </div>
         <aside className="hidden space-y-5 peer-checked:block lg:block">
@@ -434,9 +413,9 @@ async function CategoryView({
                 ))}
               </div>
             </div>
-            <SortSelect sort={sort} perPage={perPage} />
+            <SortSelect sort={sort} />
             <p className="text-xs text-faint">
-              Showing {from} to {to} of {result.total} ({result.pages} Pages)
+              {result.total} products
             </p>
           </div>
 
@@ -461,7 +440,7 @@ async function CategoryView({
             )
           )}
 
-          <Pagination page={result.page} pages={result.pages} makeHref={makeHref} />
+          <LoadMore shown={result.items.length} total={result.total} />
         </div>
       </div>
     </div>

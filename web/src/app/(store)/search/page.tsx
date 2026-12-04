@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { searchProducts } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { ProductCard } from "@/components/product/ProductCard";
-import { Pagination } from "@/components/catalog/Pagination";
+import { LoadMore } from "@/components/catalog/LoadMore";
+import { shownCount } from "@/lib/load-more";
 import { dbStatus } from "@/lib/health";
 import { SetupNotice } from "@/components/SetupNotice";
 
@@ -13,16 +14,16 @@ export const dynamic = "force-dynamic";
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; category?: string; n?: string }>;
 }) {
   const sp = await searchParams;
   const status = await dbStatus();
   if (status !== "ok") return <SetupNotice status={status} />;
 
   const q = (sp.q || "").trim();
-  const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const shown = shownCount(sp.n);
 
-  let result = await searchProducts(q, page);
+  let result = await searchProducts(q, 1, shown);
 
   // optional category narrowing
   if (sp.category) {
@@ -30,15 +31,15 @@ export default async function SearchPage({
       .findUnique({ where: { slug: sp.category }, select: { id: true } })
       .catch(() => null);
     if (cat) {
+      const where = {
+        isActive: true,
+        categories: { some: { categoryId: cat.id } },
+        OR: q ? [{ name: { contains: q } }, { description: { contains: q } }] : undefined,
+      };
+      const total = await db.product.count({ where }).catch(() => 0);
       const filtered = await db.product.findMany({
-        where: {
-          isActive: true,
-          categories: { some: { categoryId: cat.id } },
-          OR: q
-            ? [{ name: { contains: q } }, { description: { contains: q } }]
-            : undefined,
-        },
-        take: 48,
+        where,
+        take: shown,
         orderBy: { name: "asc" },
         select: {
           id: true,
@@ -55,14 +56,9 @@ export default async function SearchPage({
           images: { orderBy: { sortOrder: "asc" }, take: 2, select: { url: true, alt: true } },
         },
       }).catch(() => []);
-      result = { items: filtered, total: filtered.length, page: 1, pages: 1 };
+      result = { items: filtered, total, page: 1, pages: 1 };
     }
   }
-
-  const makeHref = (p: number) =>
-    `/search?q=${encodeURIComponent(q)}${sp.category ? `&category=${sp.category}` : ""}${
-      p > 1 ? `&page=${p}` : ""
-    }`;
 
   return (
     <div className="container-cmt py-10">
@@ -85,7 +81,7 @@ export default async function SearchPage({
               <ProductCard key={p.id} p={p} />
             ))}
           </div>
-          <Pagination page={result.page} pages={result.pages} makeHref={makeHref} />
+          <LoadMore shown={result.items.length} total={result.total} />
         </>
       )}
     </div>

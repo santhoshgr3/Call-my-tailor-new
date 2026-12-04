@@ -11,7 +11,7 @@ const OPTIONS: { value: string; label: string }[] = [
   { value: "rating-desc", label: "Rating (Highest)" },
 ];
 
-export function SortSelect({ sort, perPage, compact = false }: { sort: string; perPage: number; compact?: boolean }) {
+export function SortSelect({ sort, compact = false }: { sort: string; compact?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -20,6 +20,7 @@ export function SortSelect({ sort, perPage, compact = false }: { sort: string; p
     const next = new URLSearchParams(params.toString());
     next.set(key, value);
     next.delete("page");
+    next.delete("n"); // a new sort order starts again from the first 50
     router.push(`${pathname}?${next.toString()}`);
   }
 
@@ -58,20 +59,6 @@ export function SortSelect({ sort, perPage, compact = false }: { sort: string; p
           {OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2">
-        <span className="font-semibold uppercase text-faint">Show:</span>
-        <select
-          value={String(perPage)}
-          onChange={(e) => update("show", e.target.value)}
-          className="border border-line bg-white px-2 py-1.5 outline-none"
-        >
-          {[15, 25, 50, 75, 100].map((n) => (
-            <option key={n} value={n}>
-              {n}
             </option>
           ))}
         </select>
