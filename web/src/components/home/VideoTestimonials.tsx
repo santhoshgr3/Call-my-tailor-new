@@ -85,7 +85,7 @@ export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
         {videos.map((v) => {
           const on = playing === v.id;
           return (
-            <div key={v.id} className="w-[78%] shrink-0 snap-center sm:w-[44%] md:w-[31%] lg:w-[23.5%]">
+            <div key={v.id} className="w-[64%] shrink-0 snap-start sm:w-[44%] md:w-[31%] lg:w-[23.5%]">
               <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-line bg-black shadow-pop">
                 {on ? (
                   <iframe
