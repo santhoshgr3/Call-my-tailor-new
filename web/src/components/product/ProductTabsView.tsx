@@ -50,14 +50,14 @@ export function ProductTabsView({
 
   return (
     <div>
-      <div role="tablist" className="flex flex-wrap gap-x-6 gap-y-1">
+      <div role="tablist" className="no-scrollbar flex flex-nowrap gap-x-5 overflow-x-auto border-b border-line sm:gap-x-6">
         {tabs.map((t) => (
           <button
             key={t.id}
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b px-0.5 pb-2 text-[15px] font-semibold uppercase tracking-wide transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-0.5 pb-2 text-[13px] font-semibold uppercase tracking-wide transition-colors sm:text-[15px] ${
               tab === t.id ? "border-brand text-ink" : "border-transparent text-[#8a8a8a] hover:text-ink"
             }`}
           >
