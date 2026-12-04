@@ -399,11 +399,10 @@ export function BuyBox({
           title="Ask Expert"
           className="flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 bg-[#4cae4c] px-4 sm:flex-none text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#3f9a3f] sm:px-6"
         >
-          <span className="text-2xl font-bold leading-none sm:hidden" aria-hidden>?</span>
           <svg viewBox="0 0 24 24" className="hidden h-4 w-4 fill-current sm:block" aria-hidden>
             <path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2z" />
           </svg>
-          <span className="hidden sm:inline">Ask Expert</span>
+          <span className="whitespace-nowrap">Ask Expert ?</span>
         </a>
       </div>
 
