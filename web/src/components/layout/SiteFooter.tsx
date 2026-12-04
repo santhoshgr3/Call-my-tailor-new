@@ -31,8 +31,9 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
       {/* WhatsApp channel banner */}
       {site.whatsapp_channel?.enabled !== false && (
         <div className="border-b border-white/10 bg-[#2b2b2b]">
-          <div className="container-cmt flex flex-col items-center justify-between gap-4 py-6 text-center sm:flex-row sm:text-left">
-            <div className="flex flex-col items-center gap-4 sm:flex-row">
+          {/* text left, Follow Us in the middle, social icons right (stacked on phones) */}
+          <div className="container-cmt grid items-center justify-items-center gap-5 py-6 text-center lg:grid-cols-[1fr_auto_1fr] lg:text-left">
+            <div className="flex flex-col items-center gap-4 sm:flex-row lg:justify-self-start">
               <svg viewBox="0 0 24 24" className="h-14 w-14 shrink-0 text-white" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden>
                 <path d="M12 3a9 9 0 00-7.7 13.6L3 21l4.5-1.2A9 9 0 1012 3z" strokeLinejoin="round" />
                 <path d="M8.8 8.2c.3-.6.8-.5 1-.3l.9 1.5c.1.3 0 .5-.2.7l-.5.6c.6 1.1 1.4 1.9 2.6 2.5l.6-.6c.2-.2.5-.3.7-.1l1.4.8c.3.2.3.7 0 1.1-.6.8-1.5 1-2.6.6-2.2-.8-4-2.5-4.9-4.7-.2-.6.2-1.600 1-2.100z" fill="currentColor" stroke="none" />
@@ -57,16 +58,21 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
             >
               {site.whatsapp_channel?.button || "Follow Us"}
             </a>
+            <div className="text-sm text-white/70 lg:justify-self-end">
+              <SocialIcons socials={site.socials ?? {}} variant="light" withSeparators />
+            </div>
           </div>
         </div>
       )}
 
-      {/* social links (the newsletter signup was removed) */}
+      {/* social links on their own row only when the WhatsApp banner (which carries them) is off */}
+      {site.whatsapp_channel?.enabled === false && (
       <div className="border-b border-white/10">
         <div className="container-cmt flex items-center justify-center py-4 text-sm text-white/70">
           <SocialIcons socials={site.socials ?? {}} variant="light" withSeparators />
         </div>
       </div>
+      )}
 
       {/* main columns */}
       <div className="container-cmt grid gap-8 py-10 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.3fr]">
