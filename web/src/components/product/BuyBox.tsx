@@ -183,16 +183,16 @@ export function BuyBox({
   return (
     <div className="space-y-5">
       {/* Price / stock / brand box */}
-      <div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] items-center gap-x-3 border-y border-line py-4 sm:grid-cols-[auto_1fr_auto] sm:gap-x-5">
-        <div className="min-w-0 pr-1">
+      <div className="flex items-center gap-x-2.5 border-y border-line py-4 sm:gap-x-5">
+        <div className="max-w-[45%] shrink-0 sm:max-w-none">
           {homeVisitSelected ? (
             <>
-              <p className="text-[24px] font-bold leading-none text-ink sm:text-[28px]">{formatINR(homeVisit.display_price)}</p>
+              <p className="text-[20px] font-bold leading-none text-ink min-[400px]:text-[24px] sm:text-[28px]">{formatINR(homeVisit.display_price)}</p>
               <p className="mt-1.5 text-[15px] text-faint">Home Visit Charge</p>
             </>
           ) : (
             <>
-              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[24px] font-bold leading-none text-ink sm:text-[28px]">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[20px] font-bold leading-none text-ink min-[400px]:text-[24px] sm:text-[28px]">
                 {formatINR(effectivePrice)}
                 {oldPrice && oldPrice > effectivePrice ? (
                   <span className="text-sm font-normal text-faint line-through">{formatINR(oldPrice)}</span>
@@ -204,7 +204,7 @@ export function BuyBox({
           )}
         </div>
 
-        <ul className="min-w-0 space-y-0.5 break-words border-l border-line pl-3 text-xs text-ink sm:pl-5">
+        <ul className="min-w-0 flex-1 space-y-0.5 break-words border-l border-line pl-2.5 text-[11px] text-ink sm:pl-5 sm:text-xs">
           <li className={`flex items-center gap-1.5 font-bold uppercase ${inStock ? "text-green-600" : "text-brand"}`}>
             <span aria-hidden>{inStock ? "✓" : "✕"}</span>
             {inStock ? "In stock" : "Out of stock"}
@@ -222,14 +222,14 @@ export function BuyBox({
         </ul>
 
         {(shownBrand || shownBrandLogo) && (
-          <div className="col-span-2 mt-3 justify-self-start sm:col-span-1 sm:mt-0 sm:justify-self-end">
+          <div className="shrink-0">
             <span
               title={shownBrand ?? undefined}
-              className="flex min-h-[52px] min-w-[72px] items-center justify-center border border-line bg-white px-2 py-1 text-center text-[11px] font-bold uppercase tracking-wide text-brand-dark"
+              className="flex min-h-[44px] min-w-[56px] max-w-[76px] items-center justify-center border border-line bg-white px-1 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-brand-dark sm:min-h-[52px] sm:min-w-[72px] sm:max-w-none sm:px-2 sm:text-[11px]"
             >
               {shownBrandLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={shownBrandLogo} alt={shownBrand || "Brand"} className="max-h-11 w-auto max-w-[110px] object-contain" />
+                <img src={shownBrandLogo} alt={shownBrand || "Brand"} className="max-h-9 w-auto max-w-full object-contain sm:max-h-11 sm:max-w-[110px]" />
               ) : (
                 shownBrand
               )}
