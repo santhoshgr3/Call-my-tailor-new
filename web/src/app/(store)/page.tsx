@@ -165,10 +165,6 @@ export default async function HomePage() {
                 <h2 className="text-brand-dark">
                   {T.order_by_category || site.section_titles?.[2] || "Order by Category"}
                 </h2>
-                <div className="flex items-center gap-2 text-lg text-faint">
-                  <span>‹</span>
-                  <span>›</span>
-                </div>
               </div>
               <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1">
                 {orderCats.map((o) => (

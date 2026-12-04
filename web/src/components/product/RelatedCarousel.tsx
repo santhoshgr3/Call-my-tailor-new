@@ -7,10 +7,6 @@ import type { ProductCard as TCard } from "@/lib/catalog";
 /** One row of product cards that scrolls sideways (arrows + swipe). */
 export function RelatedCarousel({ items }: { items: TCard[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  const by = (dir: 1 | -1) => {
-    const el = ref.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.85, behavior: "smooth" });
-  };
   return (
     <div className="relative mt-6">
       <div
@@ -25,22 +21,6 @@ export function RelatedCarousel({ items }: { items: TCard[] }) {
       </div>
       {items.length > 2 && (
         <>
-          <button
-            type="button"
-            aria-label="Previous"
-            onClick={() => by(-1)}
-            className="absolute -left-3 top-1/3 hidden h-9 w-9 place-items-center rounded-full bg-white text-lg shadow-pop hover:bg-brand hover:text-white md:grid"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            aria-label="Next"
-            onClick={() => by(1)}
-            className="absolute -right-3 top-1/3 hidden h-9 w-9 place-items-center rounded-full bg-white text-lg shadow-pop hover:bg-brand hover:text-white md:grid"
-          >
-            ›
-          </button>
         </>
       )}
     </div>

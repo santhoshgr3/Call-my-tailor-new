@@ -15,11 +15,6 @@ export function VlogGrid({ items }: { items: Vlog[] }) {
   const rail = useRef<HTMLDivElement>(null);
   if (items.length === 0) return null;
 
-  const step = (dir: 1 | -1) => {
-    const el = rail.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: "smooth" });
-  };
-
   return (
     <div className="relative">
       <div
@@ -72,22 +67,6 @@ export function VlogGrid({ items }: { items: Vlog[] }) {
 
       {items.length > 3 && (
         <>
-          <button
-            type="button"
-            aria-label="Previous"
-            onClick={() => step(-1)}
-            className="absolute -left-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white text-xl shadow-pop hover:bg-brand hover:text-white md:grid"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            aria-label="Next"
-            onClick={() => step(1)}
-            className="absolute -right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white text-xl shadow-pop hover:bg-brand hover:text-white md:grid"
-          >
-            ›
-          </button>
         </>
       )}
     </div>

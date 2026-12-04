@@ -11,10 +11,6 @@ export function BrandStrip({
 }) {
   const railRef = useRef<HTMLDivElement>(null);
 
-  function scrollBy(dir: -1 | 1) {
-    railRef.current?.scrollBy({ left: dir * 260, behavior: "smooth" });
-  }
-
   return (
     <div className="relative overflow-hidden rounded">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -25,13 +21,6 @@ export function BrandStrip({
       />
       <div className="absolute inset-x-0 bottom-0 bg-black/55 py-4">
         <div className="flex items-center gap-2 px-3 sm:gap-3 sm:px-4">
-          <button
-            aria-label="Previous"
-            onClick={() => scrollBy(-1)}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/90 text-lg text-brand-dark hover:bg-white"
-          >
-            ‹
-          </button>
           <div ref={railRef} className="no-scrollbar flex flex-1 gap-3 overflow-x-auto scroll-smooth">
             {brands.map((b) => (
               <div
@@ -43,13 +32,6 @@ export function BrandStrip({
               </div>
             ))}
           </div>
-          <button
-            aria-label="Next"
-            onClick={() => scrollBy(1)}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/90 text-lg text-brand-dark hover:bg-white"
-          >
-            ›
-          </button>
         </div>
       </div>
     </div>

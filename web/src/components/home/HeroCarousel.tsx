@@ -17,7 +17,10 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
   if (n === 0) return null;
 
   return (
-    <div className="relative h-full overflow-hidden rounded bg-brand-dark aspect-[16/9] sm:aspect-auto sm:min-h-[420px]">
+    <div className="relative h-full overflow-hidden rounded bg-brand-dark sm:min-h-[420px]">
+      {/* on phones the banner takes the first slide's own shape, so there are no empty bands */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={slides[0].imageUrl} alt="" aria-hidden className="invisible block h-auto w-full sm:hidden" />
       {slides.map((s, idx) => (
         <a
           key={idx}
@@ -30,26 +33,12 @@ export function HeroCarousel({ slides }: { slides: Slide[] }) {
           <img
             src={s.imageUrl}
             alt={s.headline || "slide"}
-            className="h-full w-full bg-brand-dark object-contain sm:object-cover"
+            className="h-full w-full object-cover"
           />
         </a>
       ))}
       {n > 1 && (
         <>
-          <button
-            aria-label="Previous"
-            onClick={() => setI((v) => (v - 1 + n) % n)}
-            className="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-lg"
-          >
-            ‹
-          </button>
-          <button
-            aria-label="Next"
-            onClick={() => setI((v) => (v + 1) % n)}
-            className="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-lg"
-          >
-            ›
-          </button>
           <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
             {slides.map((_, idx) => (
               <button

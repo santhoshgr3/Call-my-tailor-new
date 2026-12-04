@@ -299,3 +299,7 @@
     margin: 0 -15px 20px !important;
   }
 }
+
+/* no slider arrow buttons anywhere (old-site carousels keep auto-advancing) */
+.legacy-page .carousel-control,
+.legacy-page [data-slide] { display: none !important; }

@@ -100,22 +100,6 @@ export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
 
       {n > 1 && (
         <>
-          <button
-            type="button"
-            aria-label="Previous video"
-            onClick={() => step(-1)}
-            className="absolute left-0 top-[42%] grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-xl shadow-pop hover:bg-brand hover:text-white"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            aria-label="Next video"
-            onClick={() => step(1)}
-            className="absolute right-0 top-[42%] grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-xl shadow-pop hover:bg-brand hover:text-white"
-          >
-            ›
-          </button>
         </>
       )}
     </div>

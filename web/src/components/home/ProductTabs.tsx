@@ -15,12 +15,6 @@ export function ProductTabs({
   const current = tabs[active] ?? tabs[0];
   const railRef = useRef<HTMLDivElement>(null);
 
-  function scrollBy(dir: -1 | 1) {
-    const el = railRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir * Math.min(el.clientWidth * 0.8, 900), behavior: "smooth" });
-  }
-
   return (
     <div>
       <div className="section-head">
@@ -41,20 +35,6 @@ export function ProductTabs({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
-            aria-label="Previous"
-            onClick={() => scrollBy(-1)}
-            className="grid h-7 w-7 place-items-center text-faint hover:text-brand"
-          >
-            ‹
-          </button>
-          <button
-            aria-label="Next"
-            onClick={() => scrollBy(1)}
-            className="grid h-7 w-7 place-items-center text-faint hover:text-brand"
-          >
-            ›
-          </button>
         </div>
       </div>
 
