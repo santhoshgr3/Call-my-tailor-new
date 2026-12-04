@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DEFAULT_PAGE_TEXT, type SiteConfig } from "@/lib/settings";
 import { SocialIcons } from "./SocialIcons";
+import { FooterVideo } from "./FooterVideo";
 
 function FooterLinkList({ links }: { links: { text: string; href: string }[] }) {
   return (
@@ -79,24 +80,7 @@ export function SiteFooter({ site }: { site: SiteConfig }) {
         {/* video */}
         <div>
           {videoId ? (
-            <a
-              href={`https://www.youtube.com/watch?v=${videoId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative block aspect-video w-full overflow-hidden rounded"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={`https://img.youtube.com/vi/${videoId}/hqdefault.jpg`}
-                alt="Call My Tailor video"
-                className="h-full w-full object-cover"
-              />
-              <span className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/40">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-brand text-lg text-white shadow-lg transition-transform group-hover:scale-110">
-                  ▶
-                </span>
-              </span>
-            </a>
+            <FooterVideo videoId={videoId} />
           ) : (
             <div className="rounded bg-white p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
