@@ -161,8 +161,9 @@
 }
 
 .font-script {
-  font-family: "Monotype Corsiva", "Segoe Script", "Bradley Hand", "Brush Script MT",
+  font-family: "Monotype Corsiva", var(--font-felipa), "Segoe Script", "Bradley Hand", "Brush Script MT",
     "Snell Roundhand", cursive;
+  font-weight: 400; /* the script fonts have no bold; avoid the browser's fake bolding */
 }
 
 /* sharp red CTA button like the original "Made for You" section */

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
+import { Felipa, Roboto } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { ShopListProvider } from "@/components/shop/ShopListProvider";
@@ -12,6 +12,9 @@ const roboto = Roboto({
   variable: "--font-roboto",
   display: "swap",
 });
+
+// stand-in for Monotype Corsiva on devices that don't have it (Corsiva can't be served on the web)
+const felipa = Felipa({ subsets: ["latin"], weight: "400", variable: "--font-felipa", display: "swap" });
 
 // This is a database-backed store (cart, orders, admin) — never statically
 // prerender. Also lets `next build` succeed before DATABASE_URL is wired up.
@@ -33,7 +36,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={roboto.variable}>
+    <html lang="en" className={`${roboto.variable} ${felipa.variable}`}>
       <body className="antialiased">
         <CartProvider>
           <ShopListProvider>{children}</ShopListProvider>
