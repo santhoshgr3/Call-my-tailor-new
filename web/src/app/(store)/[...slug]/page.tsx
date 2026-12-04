@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { resolveCategory, getCategoryProducts, getCategoryFacets, type SortKey } from "@/lib/catalog";
-import { ProductCard } from "@/components/product/ProductCard";
+import { ProductCard, ProductListRow } from "@/components/product/ProductCard";
 import { Pagination } from "@/components/catalog/Pagination";
 import { SortSelect } from "@/components/catalog/SortSelect";
 import { PriceRangeSlider } from "@/components/catalog/PriceRangeSlider";
@@ -111,6 +111,19 @@ async function CategoryView({
   const manufacturer = (sp.mfr as string) || "";
   const weaveOnly = sp.weave === "1";
   const cols = [2, 3, 4, 5].includes(Number(sp.cols)) ? Number(sp.cols) : 4;
+  const listView = sp.view === "list";
+
+  // "More Category" on phones: this category's sub-categories, else its sister categories
+  const moreCats = cat.children.length
+    ? cat.children.map((c) => ({ name: c.name, href: `/${cat.slug}/${c.slug}` }))
+    : await db.category
+        .findMany({
+          where: { isActive: true, parentId: cat.parentId ?? null, NOT: { id: cat.id } },
+          orderBy: { sortOrder: "asc" },
+          select: { name: true, slug: true },
+        })
+        .then((r) => r.map((c) => ({ name: c.name, href: cat.parent ? `/${cat.parent.slug}/${c.slug}` : `/${c.slug}` })))
+        .catch(() => []);
 
   const [result, facets] = await Promise.all([
     getCategoryProducts({
@@ -137,6 +150,7 @@ async function CategoryView({
     if (manufacturer) params.set("mfr", manufacturer);
     if (weaveOnly) params.set("weave", "1");
     if (cols !== 4) params.set("cols", String(cols));
+    if (listView) params.set("view", "list");
     if (p > 1) params.set("page", String(p));
     const qs = params.toString();
     return qs ? `${basePath}?${qs}` : basePath;
@@ -152,6 +166,23 @@ async function CategoryView({
     if (manufacturer) params.set("mfr", manufacturer);
     if (weaveOnly) params.set("weave", "1");
     if (c !== 4) params.set("cols", String(c));
+    if (listView) params.set("view", "list");
+    const qs = params.toString();
+    return qs ? `${basePath}?${qs}` : basePath;
+  };
+
+  // same filters, grid or list view (page goes back to 1)
+  const viewHref = (list: boolean) => {
+    const params = new URLSearchParams();
+    if (sort !== "default") params.set("sort", sort);
+    if (perPage !== 15) params.set("show", String(perPage));
+    if (minPrice != null) params.set("min", String(minPrice));
+    if (maxPrice != null) params.set("max", String(maxPrice));
+    if (q) params.set("q", q);
+    if (manufacturer) params.set("mfr", manufacturer);
+    if (weaveOnly) params.set("weave", "1");
+    if (cols !== 4) params.set("cols", String(cols));
+    if (list) params.set("view", "list");
     const qs = params.toString();
     return qs ? `${basePath}?${qs}` : basePath;
   };
@@ -167,8 +198,42 @@ async function CategoryView({
   };
 
   return (
-    <div className="container-cmt py-8">
-      <nav className="mb-4 text-xs text-faint">
+    <div className="container-cmt py-4 lg:py-8">
+      {/* phones: old-site style title bar */}
+      <div className="-mx-[15px] mb-3 flex items-center gap-2 border-b border-line px-3 pb-3 lg:hidden">
+        <Link
+          href={cat.parent ? `/${cat.parent.slug}` : "/"}
+          aria-label="Back"
+          className="grid h-9 w-7 shrink-0 place-items-center text-ink"
+        >
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <path d="M15 4l-8 8 8 8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Link>
+        <h1 className="truncate text-xl font-normal text-ink">{cat.name}</h1>
+      </div>
+
+      {moreCats.length > 0 && (
+        <details className="group mb-4 lg:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-center gap-2 border border-line bg-soft py-3.5 text-[17px] text-ink [&::-webkit-details-marker]:hidden">
+            More Category
+            <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </summary>
+          <ul className="border border-t-0 border-line bg-white">
+            {moreCats.map((c) => (
+              <li key={c.href}>
+                <Link href={c.href} className="block border-b border-line px-4 py-2.5 text-[15px] text-muted last:border-0 hover:text-brand">
+                  {c.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      <nav className="mb-4 hidden text-xs text-faint lg:block">
         <Link href="/" className="hover:text-brand">
           Home
         </Link>
@@ -186,16 +251,44 @@ async function CategoryView({
 
       {cat.description && <p className="mb-4 max-w-3xl text-sm text-muted">{cat.description}</p>}
 
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
         {/* sidebar — collapsed behind a "Filters" button on phones so products come first */}
         <input type="checkbox" id="filters-toggle" className="peer hidden" />
-        <label
-          htmlFor="filters-toggle"
-          className="flex cursor-pointer items-center justify-between border border-line bg-soft px-4 py-2.5 text-xs font-bold uppercase tracking-wide peer-checked:border-brand peer-checked:text-brand lg:hidden"
-        >
-          <span>☰ Filter &amp; Search</span>
-          <span aria-hidden>▾</span>
-        </label>
+        {/* phones: grid/list toggle, SIDEBAR (filters) button and sort, like the old site */}
+        <div className="flex items-center gap-3 lg:hidden">
+          <div className="flex shrink-0">
+            <Link
+              href={viewHref(false)}
+              aria-label="Grid view"
+              className={`grid h-11 w-11 place-items-center ${!listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+                <rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="8" rx="1" />
+                <rect x="3" y="13" width="8" height="8" rx="1" /><rect x="13" y="13" width="8" height="8" rx="1" />
+              </svg>
+            </Link>
+            <Link
+              href={viewHref(true)}
+              aria-label="List view"
+              className={`grid h-11 w-11 place-items-center ${listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+                <rect x="3" y="4" width="4" height="4" rx="1" /><rect x="9" y="4" width="12" height="4" rx="1" />
+                <rect x="3" y="10" width="4" height="4" rx="1" /><rect x="9" y="10" width="12" height="4" rx="1" />
+                <rect x="3" y="16" width="4" height="4" rx="1" /><rect x="9" y="16" width="12" height="4" rx="1" />
+              </svg>
+            </Link>
+          </div>
+          <label
+            htmlFor="filters-toggle"
+            className="flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded bg-brand px-2.5 text-[13px] uppercase tracking-wider text-white shadow min-[400px]:px-4"
+          >
+            <span aria-hidden>☰</span> Sidebar
+          </label>
+          <div className="min-w-0 flex-1">
+            <SortSelect sort={sort} perPage={perPage} compact />
+          </div>
+        </div>
         <aside className="hidden space-y-5 peer-checked:block lg:block">
           <h3 className="border-b-2 border-brand pb-2 text-sm font-bold uppercase">Shop By</h3>
 
@@ -322,7 +415,7 @@ async function CategoryView({
 
         {/* products */}
         <div className="min-w-0">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-line bg-soft px-3 py-2">
+          <div className="mb-4 hidden flex-wrap items-center justify-between gap-3 border border-line bg-soft px-3 py-2 lg:flex">
             <div className="hidden items-center gap-3 sm:flex">
               <span className="text-xs font-bold uppercase text-faint">Grid View:</span>
               <div className="flex items-center gap-1">
@@ -352,11 +445,20 @@ async function CategoryView({
               No products found in this category.
             </p>
           ) : (
-            <div className={`grid gap-3 ${gridColsClass[cols]}`}>
-              {result.items.map((p) => (
-                <ProductCard key={p.id} p={p} />
-              ))}
-            </div>
+            listView ? (
+              <div className="border-t border-line">
+                {result.items.map((p) => (
+                  <ProductListRow key={p.id} p={p} />
+                ))}
+              </div>
+            ) : (
+              // phones: cards edge to edge with shared borders; computers: spaced cards
+              <div className={`grid border-l border-t border-line lg:gap-3 lg:border-0 ${gridColsClass[cols]}`}>
+                {result.items.map((p) => (
+                  <ProductCard key={p.id} p={p} catalog />
+                ))}
+              </div>
+            )
           )}
 
           <Pagination page={result.page} pages={result.pages} makeHref={makeHref} />
