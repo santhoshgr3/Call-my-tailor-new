@@ -17,7 +17,8 @@ export function ProductTabs({
 
   return (
     <div>
-      <div className="section-head">
+      {/* with no heading, phones would show only an empty underline here: hide the whole row */}
+      <div className={`section-head ${heading ? "" : "max-md:!hidden"}`}>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
           {heading && <h2 className="text-brand-dark">{heading}</h2>}
           <div className="hidden flex-wrap items-center gap-x-5 md:flex">
