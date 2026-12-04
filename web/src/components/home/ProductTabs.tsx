@@ -15,6 +15,22 @@ export function ProductTabs({
   const current = tabs[active] ?? tabs[0];
   const railRef = useRef<HTMLDivElement>(null);
 
+  const picker = (size: string) =>
+    tabs.length > 1 && (
+      <select
+        aria-label="Choose a list"
+        value={active}
+        onChange={(e) => setActive(Number(e.target.value))}
+        className={`rounded border border-line bg-white px-2.5 font-semibold uppercase text-brand-dark outline-none focus:border-brand md:hidden ${size} ${heading ? "" : "mt-4"}`}
+      >
+        {tabs.map((tb, i) => (
+          <option key={tb.label} value={i}>
+            {tb.label}
+          </option>
+        ))}
+      </select>
+    );
+
   return (
     <div>
       {/* with no heading, phones would show only an empty underline here: hide the whole row */}
@@ -35,24 +51,12 @@ export function ProductTabs({
             ))}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-        </div>
+        {/* phones: the list picker sits to the right of the heading */}
+        {heading && picker("w-[140px] shrink-0 py-1.5 !text-[13px]")}
       </div>
 
-      {tabs.length > 1 && (
-        <select
-          aria-label="Choose a list"
-          value={active}
-          onChange={(e) => setActive(Number(e.target.value))}
-          className="mt-4 w-full rounded border border-line bg-white px-3 py-2.5 text-sm font-semibold uppercase text-brand-dark outline-none focus:border-brand md:hidden"
-        >
-          {tabs.map((tb, i) => (
-            <option key={tb.label} value={i}>
-              {tb.label}
-            </option>
-          ))}
-        </select>
-      )}
+      {/* no heading to sit beside: the dropdown takes the full row */}
+      {!heading && picker("w-full py-2.5 text-sm")}
 
       <div
         ref={railRef}
