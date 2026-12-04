@@ -79,12 +79,12 @@ export function ProductCard({
         </div>
       )}
 
-      <div className="flex flex-1 flex-col gap-1 p-3">
+      <div className={`flex flex-1 flex-col gap-1 ${catalog ? "px-2.5 py-2 lg:p-3" : "p-3"}`}>
         <Link
           href={`/product/${p.slug}`}
           className={`text-[13px] font-semibold leading-snug text-brand-dark hover:text-brand ${
             catalog
-              ? "line-clamp-1 max-lg:text-[15px] max-lg:font-normal max-lg:text-muted lg:line-clamp-2"
+              ? "line-clamp-1 max-lg:text-[13px] max-lg:font-normal max-lg:text-muted lg:line-clamp-2"
               : "line-clamp-2"
           }`}
         >
@@ -92,7 +92,7 @@ export function ProductCard({
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
           <span
-            className={`text-[15px] font-bold ${catalog ? "text-brand max-lg:text-[17px] max-lg:text-ink" : "text-brand"}`}
+            className={`text-[15px] font-bold ${catalog ? "text-brand max-lg:text-[14px] max-lg:text-ink" : "text-brand"}`}
           >
             {formatINR(p.price)}
           </span>
@@ -117,18 +117,18 @@ export function ProductListRow({ p }: { p: TCard }) {
         </span>
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
-        <Link href={`/product/${p.slug}`} className="line-clamp-3 text-[15px] text-ink hover:text-brand">
+        <Link href={`/product/${p.slug}`} className="line-clamp-3 text-[13px] text-ink hover:text-brand">
           {p.name}
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
-          <span className="text-[17px] font-bold text-ink">{formatINR(p.price)}</span>
+          <span className="text-[14px] font-bold text-ink">{formatINR(p.price)}</span>
           {p.oldPrice && p.oldPrice > p.price ? (
             <span className="text-xs text-faint line-through">{formatINR(p.oldPrice)}</span>
           ) : null}
         </div>
         <Link
           href={`/product/${p.slug}`}
-          className="mt-auto w-fit bg-brand px-4 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-brand-hover"
+          className="mt-auto w-fit bg-brand px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-hover"
         >
           View &amp; Order
         </Link>

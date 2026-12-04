@@ -200,31 +200,31 @@ async function CategoryView({
   return (
     <div className="container-cmt py-4 lg:py-8">
       {/* phones: old-site style title bar */}
-      <div className="-mx-[15px] mb-3 flex items-center gap-2 border-b border-line px-3 pb-3 lg:hidden">
+      <div className="-mx-[15px] mb-3 flex items-center gap-1.5 border-b border-line px-3 pb-2 lg:hidden">
         <Link
           href={cat.parent ? `/${cat.parent.slug}` : "/"}
           aria-label="Back"
-          className="grid h-9 w-7 shrink-0 place-items-center text-ink"
+          className="grid h-8 w-6 shrink-0 place-items-center text-ink"
         >
-          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
             <path d="M15 4l-8 8 8 8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Link>
-        <h1 className="truncate text-xl font-normal text-ink">{cat.name}</h1>
+        <h1 className="truncate text-base font-normal text-ink">{cat.name}</h1>
       </div>
 
       {moreCats.length > 0 && (
-        <details className="group mb-4 lg:hidden">
-          <summary className="flex cursor-pointer list-none items-center justify-center gap-2 border border-line bg-soft py-3.5 text-[17px] text-ink [&::-webkit-details-marker]:hidden">
+        <details className="group mb-3 lg:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-center gap-2 border border-line bg-soft py-2 text-sm text-ink [&::-webkit-details-marker]:hidden">
             More Category
-            <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </summary>
           <ul className="border border-t-0 border-line bg-white">
             {moreCats.map((c) => (
               <li key={c.href}>
-                <Link href={c.href} className="block border-b border-line px-4 py-2.5 text-[15px] text-muted last:border-0 hover:text-brand">
+                <Link href={c.href} className="block border-b border-line px-4 py-2 text-[13px] text-muted last:border-0 hover:text-brand">
                   {c.name}
                 </Link>
               </li>
@@ -251,18 +251,18 @@ async function CategoryView({
 
       {cat.description && <p className="mb-4 max-w-3xl text-sm text-muted">{cat.description}</p>}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
         {/* sidebar — collapsed behind a "Filters" button on phones so products come first */}
         <input type="checkbox" id="filters-toggle" className="peer hidden" />
         {/* phones: grid/list toggle, SIDEBAR (filters) button and sort, like the old site */}
-        <div className="flex items-center gap-3 lg:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <div className="flex shrink-0">
             <Link
               href={viewHref(false)}
               aria-label="Grid view"
-              className={`grid h-11 w-11 place-items-center ${!listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
+              className={`grid h-8 w-8 place-items-center ${!listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
                 <rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="8" rx="1" />
                 <rect x="3" y="13" width="8" height="8" rx="1" /><rect x="13" y="13" width="8" height="8" rx="1" />
               </svg>
@@ -270,9 +270,9 @@ async function CategoryView({
             <Link
               href={viewHref(true)}
               aria-label="List view"
-              className={`grid h-11 w-11 place-items-center ${listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
+              className={`grid h-8 w-8 place-items-center ${listView ? "bg-[#337ab7]" : "bg-[#222]"} text-white`}
             >
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
                 <rect x="3" y="4" width="4" height="4" rx="1" /><rect x="9" y="4" width="12" height="4" rx="1" />
                 <rect x="3" y="10" width="4" height="4" rx="1" /><rect x="9" y="10" width="12" height="4" rx="1" />
                 <rect x="3" y="16" width="4" height="4" rx="1" /><rect x="9" y="16" width="12" height="4" rx="1" />
@@ -281,7 +281,7 @@ async function CategoryView({
           </div>
           <label
             htmlFor="filters-toggle"
-            className="flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded bg-brand px-2.5 text-[13px] uppercase tracking-wider text-white shadow min-[400px]:px-4"
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded bg-brand px-2.5 text-[11px] uppercase tracking-wider text-white shadow"
           >
             <span aria-hidden>☰</span> Sidebar
           </label>

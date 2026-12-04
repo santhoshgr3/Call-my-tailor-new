@@ -26,15 +26,15 @@ export function SortSelect({ sort, perPage, compact = false }: { sort: string; p
   // phone toolbar: just a sort icon and the sort dropdown
   if (compact) {
     return (
-      <label className="flex min-w-0 items-center gap-2">
-        <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0 text-ink" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <label className="flex min-w-0 items-center gap-1.5">
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-ink" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <path d="M6 4v16M3 17l3 3 3-3M12 6h8M12 11h6M12 16h4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
         <span className="sr-only">Sort by</span>
         <select
           value={sort}
           onChange={(e) => update("sort", e.target.value)}
-          className="h-11 w-full min-w-0 flex-1 border border-line bg-white px-2 text-[15px] outline-none"
+          className="h-8 w-full min-w-0 flex-1 border border-line bg-white px-2 !text-[14px] outline-none"
         >
           {OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
