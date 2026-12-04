@@ -380,24 +380,30 @@ export function BuyBox({
         <button
           onClick={handleAdd}
           disabled={!inStock}
+          aria-label="Add to Order"
+          title="Add to Order"
           className="flex h-[46px] min-w-0 flex-1 items-center justify-center gap-2 bg-[#12358a] px-3 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#0d2867] disabled:opacity-50"
         >
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+          <svg viewBox="0 0 24 24" className={`h-6 w-6 fill-current sm:h-4 sm:w-4 ${added ? "max-sm:hidden" : ""}`} aria-hidden>
             <path d="M7 18a2 2 0 100 4 2 2 0 000-4zm10 0a2 2 0 100 4 2 2 0 000-4zM1 2v2h2l3.6 7.6-1.4 2.4A2 2 0 007 17h12v-2H7.4l1.1-2h7.5a2 2 0 001.75-1l3.6-6.5A1 1 0 0020.5 4H5.2l-.9-2H1z" />
           </svg>
-          {added ? "Added ✓" : "Add to Order"}
+          {added && <span className="text-xl sm:hidden" aria-hidden>✓</span>}
+          <span className="hidden sm:inline">{added ? "Added ✓" : "Add to Order"}</span>
         </button>
 
         <a
           href={enquiry}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex h-[46px] shrink-0 items-center justify-center gap-1.5 bg-[#4cae4c] px-4 text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#3f9a3f] sm:px-6"
+          aria-label="Ask Expert"
+          title="Ask Expert"
+          className="flex h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 bg-[#4cae4c] px-4 sm:flex-none text-xs font-bold uppercase tracking-wide text-white transition-colors hover:bg-[#3f9a3f] sm:px-6"
         >
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+          <span className="text-2xl font-bold leading-none sm:hidden" aria-hidden>?</span>
+          <svg viewBox="0 0 24 24" className="hidden h-4 w-4 fill-current sm:block" aria-hidden>
             <path d="M12 2a10 10 0 00-8.6 15.1L2 22l5-1.3A10 10 0 1012 2zm0 18.2c-1.5 0-2.9-.4-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1112 20.2z" />
           </svg>
-          Ask Expert
+          <span className="hidden sm:inline">Ask Expert</span>
         </a>
       </div>
 
