@@ -165,7 +165,12 @@ export function SiteHeader({
                 onClick={() => {
                   setMobileOpen(true);
                   // jump to this section once the drawer is on screen
-                  setTimeout(() => document.getElementById(`menu-${g.key}`)?.scrollIntoView({ block: "start" }), 50);
+                  setTimeout(() => {
+                    const section = document.getElementById(`menu-${g.key}`) as HTMLDetailsElement | null;
+                    if (!section) return;
+                    section.open = true;
+                    section.scrollIntoView({ block: "start" });
+                  }, 50);
                 }}
                 className="py-2.5"
               >
@@ -463,7 +468,7 @@ export function SiteHeader({
                   {nav.home_label}
                 </Link>
               </li>
-              {headerLinks.map((l) => (
+              {headerLinks.filter((l) => !["/gallery", "/blog"].includes(l.href)).map((l) => (
                 <li key={l.href + l.label}>
                   <a href={l.href} onClick={() => setMobileOpen(false)} className="block px-4 py-3">
                     {l.label}
@@ -472,42 +477,72 @@ export function SiteHeader({
               ))}
             </ul>
 
-            {collectionGroups.map((g) => (
-            <div key={g.key} id={`menu-${g.key}`} className="mt-2 border-t border-line">
-              {g.href ? (
-                <Link href={g.href} onClick={() => setMobileOpen(false)} className="block bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">
-                  {g.label}
-                </Link>
-              ) : (
-                <p className="bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">{g.label}</p>
-              )}
-              {g.items.map((m) => (
-                <details key={m.id} className="group border-b border-line/70">
-                  <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-[15px] text-brand-dark">
-                    <span aria-hidden className="text-brand-dark">➔</span>
-                    <span className="flex-1">{m.name}</span>
-                    <span aria-hidden className="text-xl leading-none text-faint group-open:hidden">+</span>
-                    <span aria-hidden className="hidden text-xl leading-none text-faint group-open:inline">−</span>
-                  </summary>
-                  <div className="bg-white">
-                    <Link href={m.href} onClick={() => setMobileOpen(false)} className="block px-11 py-2.5 text-sm font-semibold text-brand">
-                      All {m.name}
-                    </Link>
-                    {m.children.map((c) => (
-                      <Link
-                        key={c.id}
-                        href={c.href}
-                        onClick={() => setMobileOpen(false)}
-                        className="block px-11 py-2.5 text-sm text-muted"
-                      >
-                        {c.name}
-                      </Link>
-                    ))}
-                  </div>
-                </details>
-              ))}
+            {/* Collection: Men + / Women +, each opening to its categories */}
+            <div className="mt-2 border-t border-line">
+              <p className="bg-white px-4 py-2.5 text-[13px] font-extrabold uppercase tracking-wide text-brand">Collection</p>
+              {collectionGroups.map((g) => {
+                // a group with a single top category (Women) lists its sub-categories straight away
+                const only = g.items.length === 1 ? g.items[0] : null;
+                const rows = only ? only.children : g.items;
+                const allHref = only ? only.href : g.href;
+                return (
+                  <details key={g.key} id={`menu-${g.key}`} className="group/g border-b border-line">
+                    <summary className="flex cursor-pointer list-none items-center px-4 py-3 text-[15px] font-semibold text-brand-dark [&::-webkit-details-marker]:hidden">
+                      <span className="flex-1">{g.label}</span>
+                      <span aria-hidden className="text-xl leading-none text-faint group-open/g:hidden">+</span>
+                      <span aria-hidden className="hidden text-xl leading-none text-faint group-open/g:inline">−</span>
+                    </summary>
+                    <div className="border-t border-line/70 bg-white">
+                      {allHref && (
+                        <Link href={allHref} onClick={() => setMobileOpen(false)} className="block px-7 py-2.5 text-sm font-semibold text-brand">
+                          All {g.label}
+                        </Link>
+                      )}
+                      {rows.map((m) =>
+                        "children" in m && m.children.length > 0 ? (
+                          <details key={m.id} className="group/m border-t border-line/70">
+                            <summary className="flex cursor-pointer list-none items-center px-7 py-2.5 text-sm text-brand-dark [&::-webkit-details-marker]:hidden">
+                              <span className="flex-1">{m.name}</span>
+                              <span aria-hidden className="text-lg leading-none text-faint group-open/m:hidden">+</span>
+                              <span aria-hidden className="hidden text-lg leading-none text-faint group-open/m:inline">−</span>
+                            </summary>
+                            <div className="bg-soft">
+                              <Link href={m.href} onClick={() => setMobileOpen(false)} className="block px-10 py-2.5 text-sm font-semibold text-brand">
+                                All {m.name}
+                              </Link>
+                              {m.children.map((c) => (
+                                <Link key={c.id} href={c.href} onClick={() => setMobileOpen(false)} className="block px-10 py-2.5 text-sm text-muted">
+                                  {c.name}
+                                </Link>
+                              ))}
+                            </div>
+                          </details>
+                        ) : (
+                          <Link key={m.id} href={m.href} onClick={() => setMobileOpen(false)} className="block border-t border-line/70 px-7 py-2.5 text-sm text-brand-dark">
+                            {m.name}
+                          </Link>
+                        ),
+                      )}
+                    </div>
+                  </details>
+                );
+              })}
             </div>
-            ))}
+
+            <ul className="mt-1 text-[15px] text-brand-dark">
+              {[
+                { label: "Gallery", href: "/gallery" },
+                { label: "Testimonials", href: "/testimonials" },
+                { label: "Contact Us", href: "/contact-us" },
+                ...headerLinks.filter((l) => l.href === "/blog"),
+              ].map((l) => (
+                <li key={l.href}>
+                  <a href={l.href} onClick={() => setMobileOpen(false)} className="block px-4 py-3">
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
 
             <div className="mt-3 grid grid-cols-2 gap-2 px-4 text-center text-[13px] text-muted">
               <Link href="/compare" onClick={() => setMobileOpen(false)} className="rounded border border-line bg-white py-3">
