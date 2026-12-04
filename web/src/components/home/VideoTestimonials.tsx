@@ -14,6 +14,34 @@ function toVideoId(url: string): string {
   return m ? m[1] : url.trim();
 }
 
+/**
+ * A thumbnail with no black bars: the vertical "Shorts" frame when the video has one, otherwise the
+ * full-width HD frame (both are then cropped to the 9:16 card), falling back to the standard one.
+ */
+function VideoThumb({ id, alt }: { id: string; alt: string }) {
+  const sources = [
+    `https://i.ytimg.com/vi/${id}/oar2.jpg`,
+    `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`,
+    `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+  ];
+  const [k, setK] = useState(0);
+  const next = () => setK((x) => Math.min(x + 1, sources.length - 1));
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={sources[k]}
+      alt={alt}
+      loading="lazy"
+      onError={next}
+      // YouTube answers a missing size with a 120×90 grey placeholder instead of an error
+      onLoad={(e) => {
+        if (e.currentTarget.naturalWidth <= 120 && k < sources.length - 1) next();
+      }}
+      className="h-full w-full object-cover object-center"
+    />
+  );
+}
+
 /** Every video is a card in one swipeable row — add as many as you like in Admin → Testimonials. */
 export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
   const videos = items.map((t) => ({ ...t, videoId: toVideoId(t.videoUrl) }));
@@ -58,7 +86,7 @@ export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
           const on = playing === v.id;
           return (
             <div key={v.id} className="w-[78%] shrink-0 snap-center sm:w-[44%] md:w-[31%] lg:w-[23.5%]">
-              <div className="relative aspect-[9/13] overflow-hidden rounded-xl border border-line bg-black shadow-pop">
+              <div className="relative aspect-[9/16] overflow-hidden rounded-xl border border-line bg-black shadow-pop">
                 {on ? (
                   <iframe
                     src={`https://www.youtube.com/embed/${v.videoId}?autoplay=1&rel=0`}
@@ -74,13 +102,7 @@ export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
                     className="group relative block h-full w-full"
                     aria-label={`Play video: ${v.name}`}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`https://img.youtube.com/vi/${v.videoId}/hqdefault.jpg`}
-                      alt={v.name}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
+                    <VideoThumb id={v.videoId} alt={v.name} />
                     <span className="absolute inset-0 flex items-center justify-center bg-black/20 transition-colors group-hover:bg-black/35">
                       <span className="grid h-14 w-14 place-items-center rounded-full bg-white/90 text-xl text-brand shadow-lg transition-transform group-hover:scale-110">
                         ▶
@@ -98,10 +120,6 @@ export function VideoTestimonials({ items }: { items: VideoTestimonial[] }) {
         })}
       </div>
 
-      {n > 1 && (
-        <>
-        </>
-      )}
     </div>
   );
 }
