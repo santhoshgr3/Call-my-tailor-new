@@ -160,7 +160,7 @@ export default async function HomePage() {
       {layout.show_order_by_category !== false && orderCats.length > 0 && (
         <section className="order-2 py-7 md:order-4">
           <div className="container-cmt">
-            <div className="rounded-lg bg-soft p-4">
+            <div>
               <div className="section-head">
                 <h2 className="text-brand-dark">
                   {T.order_by_category || site.section_titles?.[2] || "Order by Category"}

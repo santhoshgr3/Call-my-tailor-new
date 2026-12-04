@@ -131,30 +131,19 @@
 
 .section-title {
   text-align: center;
-  font-size: 22px;
+  font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-bottom: 6px;
   position: relative;
 }
-.section-title::after {
-  content: "";
-  display: block;
-  width: 60px;
-  height: 3px;
-  background: var(--color-brand);
-  margin: 12px auto 0;
-}
+.section-title::after { display: none; } /* no red rule under headings */
 .section-title.section-title--left {
   text-align: left;
 }
-.section-title.section-title--left::after {
-  margin-left: 0;
-  margin-right: auto;
-  width: 90px;
-}
 
-/* header row used on carousel sections: title left, controls right, red rule under */
+
+/* header row used on carousel sections: title left, controls right */
 .section-head {
   display: flex;
   align-items: center;
@@ -164,17 +153,9 @@
   padding-bottom: 10px;
   position: relative;
 }
-.section-head::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: -1px;
-  width: 90px;
-  height: 3px;
-  background: var(--color-brand);
-}
+
 .section-head h2 {
-  font-size: 20px;
+  font-size: 17px;
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
@@ -303,3 +284,7 @@
 /* no slider arrow buttons anywhere (old-site carousels keep auto-advancing) */
 .legacy-page .carousel-control,
 .legacy-page [data-slide] { display: none !important; }
+
+@media (min-width: 768px) {
+  .section-title, .section-head h2 { font-size: 20px; }
+}
