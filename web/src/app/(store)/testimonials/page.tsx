@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: "What our customers say about Call My Tailor — reviews, photos and videos from happy clients.",
 };
 
-const BANNER = "https://callmytailor.com/custom/testimonial-banner.jpg";
+const BANNER = "/img/pages/e5982a-testimonial-banner.jpg";
 
 function GoogleIcon() {
   return (
