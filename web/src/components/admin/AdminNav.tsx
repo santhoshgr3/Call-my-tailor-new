@@ -26,6 +26,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
     items: [
       { href: "/admin/orders", label: "Orders" },
       { href: "/admin/bookings", label: "Home Visits" },
+      { href: "/admin/bookings/services", label: "Home Visit Prices" },
       { href: "/admin/customers", label: "Customers" },
       { href: "/admin/payments", label: "Payments" },
       { href: "/admin/whatsapp", label: "WhatsApp" },
@@ -62,7 +63,11 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
 export function AdminNav() {
   const path = usePathname();
   const isActive = (href: string) =>
-    href === "/admin" ? path === "/admin" : path.startsWith(href);
+    href === "/admin"
+      ? path === "/admin"
+      : href === "/admin/bookings"
+        ? path.startsWith(href) && !path.startsWith("/admin/bookings/services")
+        : path.startsWith(href);
 
   return (
     <nav className="flex-1 overflow-y-auto px-3 py-4 text-sm">
