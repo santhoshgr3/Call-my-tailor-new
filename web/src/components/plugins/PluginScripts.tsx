@@ -84,6 +84,8 @@ export function ProductJsonLd({
   baseUrl: string;
   product: {
     slug: string;
+    /** canonical path, e.g. /suit-blazer/my-suit */
+    path?: string;
     name: string;
     description: string | null;
     sku: string | null;
@@ -110,7 +112,7 @@ export function ProductJsonLd({
     image: product.images.map(abs),
     offers: {
       "@type": "Offer",
-      url: `${baseUrl}/product/${product.slug}`,
+      url: `${baseUrl}${product.path ?? `/product/${product.slug}`}`,
       priceCurrency: "INR",
       price: product.price,
       availability: product.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",

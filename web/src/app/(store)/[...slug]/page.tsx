@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
-import { resolveCategory, getCategoryProducts, getCategoryFacets, type SortKey } from "@/lib/catalog";
+import { resolveCategory, getProductBySlug, getCategoryProducts, getCategoryFacets, type SortKey } from "@/lib/catalog";
 import { ProductCard, ProductListRow } from "@/components/product/ProductCard";
 import { LoadMore } from "@/components/catalog/LoadMore";
 import { shownCount } from "@/lib/load-more";
@@ -11,6 +11,8 @@ import { PriceRangeSlider } from "@/components/catalog/PriceRangeSlider";
 import { pageTitle } from "@/lib/seo";
 import { dbStatus } from "@/lib/health";
 import { SetupNotice } from "@/components/SetupNotice";
+import { productPath } from "@/lib/product-url";
+import { ProductPageContent, productMetadata } from "@/components/product/ProductPageContent";
 import { LegacyPage, isLegacyHtml } from "@/components/legacy/LegacyPage";
 
 async function safeInfoPage(slug: string) {
@@ -46,6 +48,10 @@ export async function generateMetadata({
       description: cat.metaDescription || undefined,
     };
   }
+  if (slug.length === 2) {
+    const prod = await getProductBySlug(slug[1]);
+    if (prod?.isActive) return productMetadata(slug[1]);
+  }
   const page = await safeInfoPage(slug[0]);
   if (page) {
     return { title: pageTitle(page.metaTitle || page.title), description: page.metaDescription || undefined };
@@ -69,6 +75,18 @@ export default async function CatchAllPage({
   const cat = await loadCategory(slug);
 
   if (cat) return <CategoryView cat={cat} sp={sp} basePath={"/" + slug.join("/")} />;
+
+  // /<category>/<product>
+  if (slug.length === 2) {
+    const prod = await getProductBySlug(slug[1]);
+    if (prod?.isActive) {
+      const canonical = productPath(prod.slug, prod.categories);
+      if (canonical.startsWith("/product/") || canonical !== `/${slug[0]}/${slug[1]}`) {
+        if (!canonical.startsWith("/product/")) permanentRedirect(canonical);
+      }
+      return <ProductPageContent slug={slug[1]} />;
+    }
+  }
 
   if (slug.length === 1) {
     const page = await safeInfoPage(slug[0]);

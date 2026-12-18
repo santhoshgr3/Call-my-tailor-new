@@ -1,3 +1,4 @@
+import { productPath } from "@/lib/product-url";
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
 
@@ -47,7 +48,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }),
       db.product.findMany({
         where: { isActive: true },
-        select: { slug: true, updatedAt: true },
+        select: {
+          slug: true,
+          updatedAt: true,
+          categories: {
+            orderBy: { categoryId: "asc" },
+            take: 1,
+            select: { category: { select: { slug: true, parent: { select: { slug: true } } } } },
+          },
+        },
       }),
       db.blogPost.findMany({
         where: { isPublished: true },
@@ -66,7 +75,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     }));
     const productUrls = products.map((p) => ({
-      url: `${b}/product/${p.slug}`,
+      url: `${b}${productPath(p.slug, p.categories)}`,
       lastModified: p.updatedAt,
       changeFrequency: "weekly" as const,
       priority: 0.7,

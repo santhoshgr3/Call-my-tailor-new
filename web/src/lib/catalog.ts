@@ -15,6 +15,11 @@ export const PRODUCT_CARD_SELECT = {
   isNewArrival: true,
   isBestSeller: true,
   images: { orderBy: { sortOrder: "asc" }, take: 2, select: { url: true, alt: true } },
+  categories: {
+    orderBy: { categoryId: "asc" },
+    take: 1,
+    select: { category: { select: { slug: true, parent: { select: { slug: true } } } } },
+  },
 } satisfies Prisma.ProductSelect;
 
 export type ProductCard = Prisma.ProductGetPayload<{ select: typeof PRODUCT_CARD_SELECT }>;
@@ -242,7 +247,7 @@ export async function getProductBySlug(slug: string) {
           orderBy: { sortOrder: "asc" },
           include: { values: { orderBy: { sortOrder: "asc" } } },
         },
-        categories: { include: { category: { include: { parent: true } } } },
+        categories: { orderBy: { categoryId: "asc" }, include: { category: { include: { parent: true } } } },
         reviews: { where: { isApproved: true }, orderBy: { createdAt: "desc" } },
       },
     });

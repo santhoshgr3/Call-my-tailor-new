@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BagIcon } from "@/components/ui/BagIcon";
+import { productPath } from "@/lib/product-url";
 import { formatINR } from "@/lib/money";
 import type { ProductCard as TCard } from "@/lib/catalog";
 import { AddToCartButton } from "./AddToCartButton";
@@ -27,7 +28,7 @@ export function ProductCard({
           New
         </span>
       )}
-      <Link href={`/product/${p.slug}`} className="relative block overflow-hidden">
+      <Link href={productPath(p.slug, p.categories)} className="relative block overflow-hidden">
         <span className="block aspect-[3/4] w-full bg-soft">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -70,7 +71,7 @@ export function ProductCard({
             ⇄
           </button>
           <Link
-            href={`/product/${p.slug}`}
+            href={productPath(p.slug, p.categories)}
             aria-label="Quick view"
             className="grid h-8 w-8 place-items-center bg-brand-dark text-sm text-white transition-colors hover:bg-brand"
           >
@@ -81,7 +82,7 @@ export function ProductCard({
 
       <div className={`flex flex-1 flex-col gap-1 ${catalog ? "px-2.5 py-2 lg:p-3" : "p-3"}`}>
         <Link
-          href={`/product/${p.slug}`}
+          href={productPath(p.slug, p.categories)}
           className={`text-[13px] font-semibold leading-snug text-brand-dark hover:text-brand ${
             catalog
               ? "line-clamp-1 max-lg:text-[13px] max-lg:font-normal max-lg:text-muted lg:line-clamp-2"
@@ -110,14 +111,14 @@ export function ProductListRow({ p }: { p: TCard }) {
   const img = p.images[0]?.url || "/img/placeholder.svg";
   return (
     <div className="flex min-w-0 gap-3 border-b border-line bg-white py-3 sm:gap-5">
-      <Link href={`/product/${p.slug}`} className="block w-[38%] max-w-[220px] shrink-0 overflow-hidden">
+      <Link href={productPath(p.slug, p.categories)} className="block w-[38%] max-w-[220px] shrink-0 overflow-hidden">
         <span className="block aspect-[3/4] w-full bg-soft">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={img} alt={p.images[0]?.alt || p.name} loading="lazy" className="h-full w-full object-cover" />
         </span>
       </Link>
       <div className="flex min-w-0 flex-1 flex-col gap-2 py-1">
-        <Link href={`/product/${p.slug}`} className="line-clamp-3 text-[13px] text-ink hover:text-brand">
+        <Link href={productPath(p.slug, p.categories)} className="line-clamp-3 text-[13px] text-ink hover:text-brand">
           {p.name}
         </Link>
         <div className="flex flex-wrap items-center gap-x-2">
@@ -127,7 +128,7 @@ export function ProductListRow({ p }: { p: TCard }) {
           ) : null}
         </div>
         <Link
-          href={`/product/${p.slug}`}
+          href={productPath(p.slug, p.categories)}
           className="mt-auto w-fit bg-brand px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-white hover:bg-brand-hover"
         >
           View &amp; Order
@@ -151,7 +152,7 @@ export function RailCard({ p }: { p: TCard }) {
           New
         </span>
       )}
-      <Link href={`/product/${p.slug}`} className="relative block overflow-hidden">
+      <Link href={productPath(p.slug, p.categories)} className="relative block overflow-hidden">
         <span className="block aspect-[3/4] w-full bg-soft">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -176,7 +177,7 @@ export function RailCard({ p }: { p: TCard }) {
       <div className="pointer-events-none absolute left-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-1 opacity-0 transition-opacity duration-300 group-hover:pointer-events-auto group-hover:opacity-100">
         <RailAction p={p} img={img} />
         <Link
-          href={`/product/${p.slug}`}
+          href={productPath(p.slug, p.categories)}
           aria-label="Quick view"
           className="grid h-9 w-9 place-items-center bg-brand-dark text-white transition-colors hover:bg-brand"
         >
@@ -186,7 +187,7 @@ export function RailCard({ p }: { p: TCard }) {
 
       <div className="bg-soft px-3 py-3 text-center">
         <Link
-          href={`/product/${p.slug}`}
+          href={productPath(p.slug, p.categories)}
           className="line-clamp-1 text-[13px] font-semibold text-brand-dark hover:text-brand"
         >
           {p.name}

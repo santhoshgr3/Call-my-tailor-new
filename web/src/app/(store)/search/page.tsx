@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { searchProducts } from "@/lib/catalog";
+import { searchProducts, PRODUCT_CARD_SELECT } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { ProductCard } from "@/components/product/ProductCard";
 import { LoadMore } from "@/components/catalog/LoadMore";
@@ -41,20 +41,7 @@ export default async function SearchPage({
         where,
         take: shown,
         orderBy: { name: "asc" },
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          price: true,
-          oldPrice: true,
-          rating: true,
-          ratingCount: true,
-          soldCount: true,
-          stockStatus: true,
-          isNewArrival: true,
-          isBestSeller: true,
-          images: { orderBy: { sortOrder: "asc" }, take: 2, select: { url: true, alt: true } },
-        },
+        select: PRODUCT_CARD_SELECT,
       }).catch(() => []);
       result = { items: filtered, total, page: 1, pages: 1 };
     }
