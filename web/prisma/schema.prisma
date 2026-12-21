@@ -433,3 +433,58 @@ model GalleryItem {
 
   @@index([category])
 }
+
+// ----------------------------- Staff app (/staff) -----------------------------
+// Separate from website customers and admins: its own accounts and its own job list.
+
+model Staff {
+  id           String      @id @default(cuid())
+  name         String
+  username     String      @unique
+  passwordHash String
+  role         String      @default("tailor") // manager | sales | field | tailor
+  isActive     Boolean     @default(true)
+  failedLogins Int         @default(0)
+  lockedUntil  DateTime?
+  orders       WorkOrder[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model WorkOrder {
+  id           String    @id @default(cuid())
+  number       Int       @unique @default(autoincrement())
+  customerName String
+  phone        String
+  address      String?
+  garments     String
+  measurements String?
+  notes        String?
+  total        Int       @default(0)
+  advance      Int       @default(0)
+  dueDate      DateTime?
+  stage        String    @default("new")
+  assignedToId String?
+  assignedTo   Staff?    @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  source       String    @default("staff") // staff | website | home_visit
+  sourceRef    String?   @unique
+  createdBy    String
+  logs         WorkLog[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([stage])
+  @@index([assignedToId])
+}
+
+model WorkLog {
+  id          String    @id @default(cuid())
+  workOrderId String
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  staffName   String
+  action      String
+  note        String?
+  createdAt   DateTime  @default(now())
+
+  @@index([workOrderId])
+}
