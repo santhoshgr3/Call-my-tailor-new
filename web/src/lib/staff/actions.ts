@@ -3,8 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { hashPassword, verifyPassword, requireAdmin } from "@/lib/auth";
-import { createStaffSession, destroyStaffSession, requireStaff } from "./auth";
+import { hashPassword, verifyPassword, requireAdmin, getCurrentUser } from "@/lib/auth";
+import { createStaffSession, destroyStaffSession, requireStaff, getStaff } from "./auth";
 import { can, isRole, isStage, ROLES, STAGES } from "./shared";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -57,25 +57,35 @@ export async function createFirstManager(fd: FormData) {
   redirect("/staff");
 }
 
+/** Accounts can be managed by a staff manager (in /staff/team) or by the website admin (in /admin/staff). */
+async function teamManager(fd: FormData) {
+  const back = text(fd, "back", 20) === "admin" ? "/admin/staff" : "/staff/team";
+  const staff = await getStaff();
+  if (staff && can.manageTeam(staff.role)) return { selfId: staff.id as string | null, back };
+  const user = await getCurrentUser();
+  if (user?.role === "admin") return { selfId: null, back: "/admin/staff" };
+  redirect("/staff/login");
+}
+
 export async function addStaff(fd: FormData) {
-  await requireStaff(can.manageTeam);
+  const { back } = await teamManager(fd);
   const name = text(fd, "name", 80);
   const user = username(fd);
   const role = text(fd, "role", 20);
   const pw = String(fd.get("password") ?? "");
-  if (!name || user.length < 3 || pw.length < 8 || !isRole(role)) redirect("/staff/team?error=invalid");
-  if (await db.staff.findUnique({ where: { username: user } })) redirect("/staff/team?error=taken");
+  if (!name || user.length < 3 || pw.length < 8 || !isRole(role)) redirect(`${back}?error=invalid`);
+  if (await db.staff.findUnique({ where: { username: user } })) redirect(`${back}?error=taken`);
   await db.staff.create({ data: { name, username: user, role, passwordHash: await hashPassword(pw) } });
-  redirect("/staff/team?saved=1");
+  redirect(`${back}?saved=1`);
 }
 
 export async function updateStaff(fd: FormData) {
-  const me = await requireStaff(can.manageTeam);
+  const { selfId, back } = await teamManager(fd);
   const id = text(fd, "id", 40);
   const role = text(fd, "role", 20);
   const pw = String(fd.get("password") ?? "");
-  if (!isRole(role) || (pw && pw.length < 8)) redirect("/staff/team?error=invalid");
-  const self = id === me.id; // a manager can't lock themselves out
+  if (!isRole(role) || (pw && pw.length < 8)) redirect(`${back}?error=invalid`);
+  const self = id === selfId; // a manager can't lock themselves out
   await db.staff.update({
     where: { id },
     data: {
@@ -83,7 +93,7 @@ export async function updateStaff(fd: FormData) {
       ...(pw ? { passwordHash: await hashPassword(pw), failedLogins: 0, lockedUntil: null } : {}),
     },
   });
-  redirect("/staff/team?saved=1");
+  redirect(`${back}?saved=1`);
 }
 
 /** Loads a job only if this person is allowed to see it. */

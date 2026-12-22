@@ -29,6 +29,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: "/admin/bookings/services", label: "Home Visit Prices" },
       { href: "/admin/customers", label: "Customers" },
       { href: "/admin/payments", label: "Payments" },
+      { href: "/admin/staff", label: "Staff accounts" },
       { href: "/admin/whatsapp", label: "WhatsApp" },
     ],
   },
