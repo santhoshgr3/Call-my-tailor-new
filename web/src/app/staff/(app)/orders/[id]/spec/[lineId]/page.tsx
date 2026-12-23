@@ -1,0 +1,44 @@
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireStaff } from "@/lib/staff/auth";
+import { can, parseList, parseMap } from "@/lib/staff/shared";
+import { showDay } from "@/lib/staff/format";
+import { PrintButton } from "@/components/staff/PrintButton";
+
+/** The sheet a tailor works from. Office staff can open any; employees only for products they have a task on. */
+export default async function Spec({ params }: { params: Promise<{ id: string; lineId: string }> }) {
+  const me = await requireStaff();
+  const { id, lineId } = await params;
+  const l = await db.orderLine.findFirst({
+    where: { id: lineId, orderId: id, ...(can.orders(me.role) ? {} : { tasks: { some: { assignedToId: me.id } } }) },
+    include: { order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
+  });
+  if (!l) notFound();
+  const meas = Object.entries(parseMap(l.measurements));
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div className="mb-4 flex justify-end print:hidden"><PrintButton label="Print spec sheet" /></div>
+      <div className="rounded-lg border border-line bg-white p-6 text-sm print:border-0 print:p-0">
+        <h1 className="mb-4 text-lg font-bold">Spec sheet</h1>
+        <div className="grid grid-cols-2 gap-2 rounded-lg border border-line p-4">
+          <p><b>Order:</b> {l.order.number}</p>
+          <p><b>Product:</b> {l.name}{l.description ? ` – ${l.description}` : ""}{l.qty > 1 ? ` × ${l.qty}` : ""}</p>
+          <p><b>Client:</b> {l.order.client.name}</p>
+          <p><b>Delivery:</b> {showDay(l.deliveryDate)}</p>
+          <p className="col-span-2">
+            {l.rush && <b className="mr-3 text-red-600">RUSH</b>}{l.isAlteration && <b className="mr-3 text-amber-600">ALTERATION</b>}{l.hold && <b className="text-slate-600">ON HOLD</b>}
+          </p>
+        </div>
+        <h2 className="mb-2 mt-5 font-bold">Measurements</h2>
+        {meas.length ? (
+          <table className="w-full border border-line">
+            <tbody>{meas.map(([k, v]) => <tr key={k} className="border-b border-line"><td className="p-2">{k}</td><td className="p-2 text-right text-base font-bold">{v}</td></tr>)}</tbody>
+          </table>
+        ) : <p className="text-muted">No measurements recorded.</p>}
+        {parseList(l.customizations).length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Customizations</h2><ul className="list-disc pl-5">{parseList(l.customizations).map((c, i) => <li key={i}>{c}</li>)}</ul></>)}
+        {l.notes && (<><h2 className="mb-1 mt-5 font-bold">Notes</h2><p className="whitespace-pre-line">{l.notes}</p></>)}
+        {l.tasks.length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Steps</h2><ol className="list-decimal pl-5">{l.tasks.map((t) => <li key={t.id}>{t.name} — {t.assignedTo?.name ?? "unassigned"}{t.status === "done" ? " ✓" : ""}</li>)}</ol></>)}
+      </div>
+    </div>
+  );
+}

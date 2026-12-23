@@ -1,0 +1,73 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireStaff } from "./auth";
+import { can } from "./shared";
+import { todayIST } from "./format";
+
+const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
+const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function addAppointment(fd: FormData) {
+  const me = await requireStaff(can.orders);
+  const clientName = text(fd, "clientName", 100);
+  const date = text(fd, "date", 10);
+  const time = text(fd, "time", 5) || "10:00";
+  if (!clientName || !isoDay.test(date) || !/^\d{2}:\d{2}$/.test(time)) redirect(`/staff/calendar?m=${date.slice(0, 7)}&error=1`);
+  await db.appointment.create({
+    data: { clientName, phone: text(fd, "phone", 20) || null, note: text(fd, "note", 300) || null, at: new Date(`${date}T${time}:00+05:30`), createdBy: me.name },
+  });
+  redirect(`/staff/calendar?m=${date.slice(0, 7)}`);
+}
+
+export async function deleteAppointment(fd: FormData) {
+  await requireStaff(can.orders);
+  await db.appointment.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
+  redirect(`/staff/calendar?m=${text(fd, "m", 7)}`);
+}
+
+export async function checkIn() {
+  const me = await requireStaff();
+  const day = todayIST();
+  await db.attendance.upsert({
+    where: { staffId_day: { staffId: me.id, day } },
+    create: { staffId: me.id, day, checkIn: new Date() },
+    update: { checkIn: new Date(), checkOut: null, status: "present" },
+  });
+  redirect("/staff/attendance");
+}
+
+export async function checkOut() {
+  const me = await requireStaff();
+  const day = todayIST();
+  await db.attendance.updateMany({ where: { staffId: me.id, day, checkOut: null, checkIn: { not: null } }, data: { checkOut: new Date() } });
+  redirect("/staff/attendance");
+}
+
+/** Manager marks someone on leave (or clears it) for a day. */
+export async function toggleLeave(fd: FormData) {
+  await requireStaff(can.attendanceAll);
+  const staffId = text(fd, "staffId", 40);
+  const day = isoDay.test(text(fd, "day", 10)) ? text(fd, "day", 10) : todayIST();
+  const row = await db.attendance.findUnique({ where: { staffId_day: { staffId, day } } });
+  if (row?.status === "leave") await db.attendance.delete({ where: { id: row.id } });
+  else await db.attendance.upsert({ where: { staffId_day: { staffId, day } }, create: { staffId, day, status: "leave" }, update: { status: "leave", checkIn: null, checkOut: null } });
+  redirect(`/staff/attendance?d=${day}`);
+}
+
+export async function addExpense(fd: FormData) {
+  const me = await requireStaff(can.expenses);
+  const title = text(fd, "title", 100);
+  const amount = Math.round(Number(fd.get("amount")));
+  const day = isoDay.test(text(fd, "day", 10)) ? text(fd, "day", 10) : todayIST();
+  if (!title || !Number.isFinite(amount) || amount <= 0) redirect("/staff/expenses?error=1");
+  await db.expense.create({ data: { title, amount, day, category: text(fd, "category", 40) || "General", note: text(fd, "note", 300) || null, createdBy: me.name } });
+  redirect(`/staff/expenses?m=${day.slice(0, 7)}`);
+}
+
+export async function deleteExpense(fd: FormData) {
+  await requireStaff(can.expenses);
+  await db.expense.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
+  redirect(`/staff/expenses?m=${text(fd, "m", 7)}`);
+}

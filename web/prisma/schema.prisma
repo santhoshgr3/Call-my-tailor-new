@@ -43,43 +43,43 @@ model Category {
 }
 
 model Product {
-  id              String            @id @default(cuid())
-  slug            String            @unique
-  name            String
-  sku             String?
-  price           Int               @default(0)
-  oldPrice        Int?
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  name             String
+  sku              String?
+  price            Int               @default(0)
+  oldPrice         Int?
   shortDescription String?
-  description     String?
-  descriptionHtml String?
-  stockStatus     String            @default("In Stock")
-  quantity        Int               @default(100)
-  isActive        Boolean           @default(true)
-  isFeatured      Boolean           @default(false)
-  isBestSeller    Boolean           @default(false)
-  isNewArrival    Boolean           @default(false)
-  isTrending      Boolean           @default(false)
-  hasImage        Boolean           @default(true)
-  rating          Float             @default(0)
-  ratingCount     Int               @default(0)
-  soldCount       Int               @default(0)
-  metaTitle       String?
-  metaDescription String?
-  legacyId        String?           @unique
+  description      String?
+  descriptionHtml  String?
+  stockStatus      String            @default("In Stock")
+  quantity         Int               @default(100)
+  isActive         Boolean           @default(true)
+  isFeatured       Boolean           @default(false)
+  isBestSeller     Boolean           @default(false)
+  isNewArrival     Boolean           @default(false)
+  isTrending       Boolean           @default(false)
+  hasImage         Boolean           @default(true)
+  rating           Float             @default(0)
+  ratingCount      Int               @default(0)
+  soldCount        Int               @default(0)
+  metaTitle        String?
+  metaDescription  String?
+  legacyId         String?           @unique
   /// comma-separated storefront tags
-  tags            String?
+  tags             String?
   /// JSON array of { title, html } extra tabs shown on the product page
-  customTabs      String?
+  customTabs       String?
   /// JSON array of product ids chosen as "related products" (empty = automatic)
-  relatedIds      String?
-  categories      ProductCategory[]
-  images          ProductImage[]
-  specs           ProductSpec[]
-  options         ProductOption[]
-  reviews         Review[]
-  orderItems      OrderItem[]
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
+  relatedIds       String?
+  categories       ProductCategory[]
+  images           ProductImage[]
+  specs            ProductSpec[]
+  options          ProductOption[]
+  reviews          Review[]
+  orderItems       OrderItem[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 
   @@index([isActive])
 }
@@ -117,14 +117,14 @@ model ProductSpec {
 }
 
 model ProductOption {
-  id         String               @id @default(cuid())
-  productId  String
-  product    Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
-  label      String
-  type       String               @default("select") // select | radio | text
-  required   Boolean              @default(false)
-  sortOrder  Int                  @default(0)
-  values     ProductOptionValue[]
+  id        String               @id @default(cuid())
+  productId String
+  product   Product              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label     String
+  type      String               @default("select") // select | radio | text
+  required  Boolean              @default(false)
+  sortOrder Int                  @default(0)
+  values    ProductOptionValue[]
 
   @@index([productId])
 }
@@ -218,18 +218,18 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(cuid())
+  id        String   @id @default(cuid())
   orderId   String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String?
   product   Product? @relation(fields: [productId], references: [id])
   name      String
   sku       String?
   image     String?
-  unitPrice Int     @default(0)
-  qty       Int     @default(1)
+  unitPrice Int      @default(0)
+  qty       Int      @default(1)
   options   String? // JSON string
-  lineTotal Int     @default(0)
+  lineTotal Int      @default(0)
 
   @@index([orderId])
 }
@@ -250,7 +250,7 @@ model Coupon {
 // ----------------------------- Home visit booking -----------------------------
 
 model HomeVisitBooking {
-  id            String   @id @default(cuid())
+  id            String        @id @default(cuid())
   name          String
   phone         String
   email         String?
@@ -261,15 +261,15 @@ model HomeVisitBooking {
   preferredDate String?
   preferredTime String?
   message       String?
-  status        String   @default("new") // new | confirmed | visited | delivered | cancelled
+  status        String        @default("new") // new | confirmed | visited | delivered | cancelled
   location      String?
-  totalPrice    Int      @default(0)
-  visitCharge   Int      @default(0)
-  paymentStatus String   @default("unpaid") // unpaid | reported | paid | not_required
+  totalPrice    Int           @default(0)
+  visitCharge   Int           @default(0)
+  paymentStatus String        @default("unpaid") // unpaid | reported | paid | not_required
   paymentRef    String?
   designFiles   String? // JSON: [{name,url,type}]
   items         BookingItem[]
-  createdAt     DateTime @default(now())
+  createdAt     DateTime      @default(now())
 
   @@index([status])
 }
@@ -321,8 +321,8 @@ model Testimonial {
 }
 
 model BlogPost {
-  id              String    @id @default(cuid())
-  slug            String    @unique
+  id              String   @id @default(cuid())
+  slug            String   @unique
   title           String
   subtitle        String?
   author          String?
@@ -331,10 +331,10 @@ model BlogPost {
   coverImage      String?
   metaTitle       String?
   metaDescription String?
-  isPublished     Boolean   @default(true)
-  publishedAt     DateTime  @default(now())
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  isPublished     Boolean  @default(true)
+  publishedAt     DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model InfoPage {
@@ -404,7 +404,7 @@ model ContactMessage {
 model Media {
   id        String   @id @default(cuid())
   source    String   @default("admin") // admin | customer
-  folder    String   @default("")      // media-library folder ("" = no folder)
+  folder    String   @default("") // media-library folder ("" = no folder)
   filename  String
   mimeType  String
   size      Int
@@ -435,56 +435,185 @@ model GalleryItem {
 }
 
 // ----------------------------- Staff app (/staff) -----------------------------
-// Separate from website customers and admins: its own accounts and its own job list.
+// A boutique management system, separate from website customers and admins.
 
 model Staff {
+  id           String       @id @default(cuid())
+  name         String
+  username     String       @unique
+  phone        String?
+  passwordHash String
+  role         String       @default("employee") // manager | frontdesk | employee  (access level)
+  workRoleId   String?
+  workRole     WorkRole?    @relation(fields: [workRoleId], references: [id], onDelete: SetNull)
+  isActive     Boolean      @default(true)
+  failedLogins Int          @default(0)
+  lockedUntil  DateTime?
+  tasks        StaffTask[]
+  attendance   Attendance[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+/// What an employee does (Cutting, Tailoring ...). `tasks` = JSON array of task names they can perform.
+model WorkRole {
+  id    String  @id @default(cuid())
+  name  String  @unique
+  tasks String  @default("[]")
+  staff Staff[]
+}
+
+model Measurement {
+  id        String @id @default(cuid())
+  name      String @unique
+  sortOrder Int    @default(0)
+}
+
+/// A garment the shop makes. `measurements` = JSON names, `tasks` = JSON [{name, rate}] in working order.
+model ProductType {
   id           String      @id @default(cuid())
   name         String
-  username     String      @unique
-  passwordHash String
-  role         String      @default("tailor") // manager | sales | field | tailor
+  gender       String      @default("unisex") // male | female | unisex
+  price        Int         @default(0)
+  measurements String      @default("[]")
+  tasks        String      @default("[]")
   isActive     Boolean     @default(true)
-  failedLogins Int         @default(0)
-  lockedUntil  DateTime?
-  orders       WorkOrder[]
+  lines        OrderLine[]
   createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
 }
 
-model WorkOrder {
+model Client {
+  id        String       @id @default(cuid())
+  name      String
+  phone     String       @unique
+  address   String?
+  notes     String?
+  orders    StaffOrder[]
+  createdAt DateTime     @default(now())
+}
+
+model StaffOrder {
+  id        String      @id @default(cuid())
+  number    Int         @unique @default(autoincrement())
+  clientId  String
+  client    Client      @relation(fields: [clientId], references: [id])
+  source    String      @default("shop") // shop | website | home_visit | walk_in | instagram ...
+  sourceRef String?     @unique
+  reference String?
+  notes     String?
+  createdBy String
+  lines     OrderLine[]
+  payments  Payment[]
+  logs      OrderLog[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([clientId])
+}
+
+model OrderLine {
+  id               String       @id @default(cuid())
+  orderId          String
+  order            StaffOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productTypeId    String?
+  productType      ProductType? @relation(fields: [productTypeId], references: [id], onDelete: SetNull)
+  name             String
+  description      String?
+  qty              Int          @default(1)
+  price            Int          @default(0) // per piece
+  deliveryDate     DateTime?
+  status           String       @default("new") // new | current | ready | out | delivered | cancelled
+  hold             Boolean      @default(false)
+  rush             Boolean      @default(false)
+  isAlteration     Boolean      @default(false)
+  hasReference     Boolean      @default(false)
+  sourcingRequired Boolean      @default(false)
+  customizations   String       @default("[]")
+  notes            String?
+  measurements     String       @default("{}")
+  tasks            StaffTask[]
+  createdAt        DateTime     @default(now())
+
+  @@index([orderId])
+  @@index([status])
+  @@index([deliveryDate])
+}
+
+model StaffTask {
   id           String    @id @default(cuid())
-  number       Int       @unique @default(autoincrement())
-  customerName String
-  phone        String
-  address      String?
-  garments     String
-  measurements String?
-  notes        String?
-  total        Int       @default(0)
-  advance      Int       @default(0)
-  dueDate      DateTime?
-  stage        String    @default("new")
+  lineId       String
+  line         OrderLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  name         String
+  seq          Int
+  rate         Int       @default(0)
   assignedToId String?
   assignedTo   Staff?    @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
-  source       String    @default("staff") // staff | website | home_visit
-  sourceRef    String?   @unique
-  createdBy    String
-  logs         WorkLog[]
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  status       String    @default("pending") // pending | assigned | in_progress | done
+  startedAt    DateTime?
+  doneAt       DateTime?
 
-  @@index([stage])
-  @@index([assignedToId])
+  @@index([lineId])
+  @@index([assignedToId, status])
 }
 
-model WorkLog {
-  id          String    @id @default(cuid())
-  workOrderId String
-  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
-  staffName   String
-  action      String
-  note        String?
-  createdAt   DateTime  @default(now())
+model Payment {
+  id        String     @id @default(cuid())
+  orderId   String
+  order     StaffOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount    Int
+  mode      String     @default("cash") // cash | upi | card | bank
+  note      String?
+  createdBy String
+  createdAt DateTime   @default(now())
 
-  @@index([workOrderId])
+  @@index([orderId])
+}
+
+model OrderLog {
+  id        String     @id @default(cuid())
+  orderId   String
+  order     StaffOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  who       String
+  action    String
+  note      String?
+  createdAt DateTime   @default(now())
+
+  @@index([orderId])
+}
+
+model Appointment {
+  id         String   @id @default(cuid())
+  clientName String
+  phone      String?
+  at         DateTime
+  note       String?
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  @@index([at])
+}
+
+model Attendance {
+  id       String    @id @default(cuid())
+  staffId  String
+  staff    Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  day      String // yyyy-mm-dd (India)
+  checkIn  DateTime?
+  checkOut DateTime?
+  status   String    @default("present") // present | leave
+
+  @@unique([staffId, day])
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  title     String
+  category  String   @default("General")
+  amount    Int
+  day       String
+  note      String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@index([day])
 }

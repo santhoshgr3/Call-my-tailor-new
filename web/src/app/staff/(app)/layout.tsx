@@ -1,41 +1,66 @@
-import Link from "next/link";
 import { requireStaff } from "@/lib/staff/auth";
 import { logout } from "@/lib/staff/actions";
-import { can, ROLES, type Role } from "@/lib/staff/shared";
+import { can, USER_TYPES, type UserType } from "@/lib/staff/shared";
+import { StaffNav, type NavGroup } from "@/components/staff/StaffNav";
 
 export default async function StaffAppLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
-  const links = [
-    { href: "/staff", label: "Jobs", show: true },
-    { href: "/staff/orders/new", label: "+ New order", show: can.createOrder(me.role) },
-    { href: "/staff/incoming", label: "From website", show: can.seeIncoming(me.role) },
-    { href: "/staff/team", label: "Team", show: can.manageTeam(me.role) },
-  ];
+  const r = me.role;
+  const groups: NavGroup[] = (
+    [
+      { title: "Overview", items: [can.orders(r) && { href: "/staff", label: "Dashboard" }] },
+      {
+        title: "Operations",
+        items: [
+          can.orders(r) && { href: "/staff/orders", label: "Orders" },
+          can.orders(r) && { href: "/staff/orders/new", label: "+ New order" },
+          { href: "/staff/tasks", label: "Tasks" },
+          can.orders(r) && { href: "/staff/calendar", label: "Calendar" },
+          can.incoming(r) && { href: "/staff/incoming", label: "From website" },
+        ],
+      },
+      {
+        title: "Business",
+        items: [
+          can.clients(r) && { href: "/staff/clients", label: "Clients" },
+          can.billing(r) && { href: "/staff/billing", label: "Billing" },
+          can.expenses(r) && { href: "/staff/expenses", label: "Expenses" },
+        ],
+      },
+      {
+        title: "Team",
+        items: [
+          can.employees(r) && { href: "/staff/employees", label: "Employees" },
+          { href: "/staff/attendance", label: "Attendance" },
+          can.settings(r) && { href: "/staff/settings", label: "Settings" },
+        ],
+      },
+    ] as { title: string; items: (false | { href: string; label: string })[] }[]
+  )
+    .map((g) => ({ title: g.title, items: g.items.filter(Boolean) as { href: string; label: string }[] }))
+    .filter((g) => g.items.length);
+
   return (
-    <>
-      <header className="border-b border-line bg-white print:hidden">
-        <div className="mx-auto max-w-4xl px-4">
-          <div className="flex items-center justify-between gap-3 py-2">
-            <p className="text-sm">
-              <b className="text-brand-dark">{me.name}</b>{" "}
-              <span className="text-faint">· {ROLES[me.role as Role] ?? me.role}</span>
-            </p>
-            <form action={logout}>
-              <button className="text-sm font-semibold text-faint hover:text-brand">Log out</button>
-            </form>
+    <div className="lg:flex">
+      <aside className="border-b border-line bg-white print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <span className="block text-base font-extrabold uppercase text-brand-dark">
+              Call<span className="text-brand">My</span>Tailor
+            </span>
+            <span className="text-xs text-faint">
+              {me.name} · {USER_TYPES[r as UserType] ?? r}
+            </span>
           </div>
-          <nav className="flex gap-1 overflow-x-auto pb-2">
-            {links
-              .filter((l) => l.show)
-              .map((l) => (
-                <Link key={l.href} href={l.href} className="whitespace-nowrap rounded-full border border-line px-3 py-1 text-[13px] font-semibold hover:border-brand hover:text-brand">
-                  {l.label}
-                </Link>
-              ))}
-          </nav>
+          <form action={logout}>
+            <button className="text-sm font-semibold text-faint hover:text-brand">Log out</button>
+          </form>
         </div>
-      </header>
-      <main className="mx-auto max-w-4xl px-4 py-5">{children}</main>
-    </>
+        <StaffNav groups={groups} />
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-5 lg:px-8">
+        <div className="mx-auto max-w-6xl">{children}</div>
+      </main>
+    </div>
   );
 }

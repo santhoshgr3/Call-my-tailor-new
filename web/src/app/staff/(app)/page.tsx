@@ -1,100 +1,76 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, isStage, OPEN_STAGES, STAGES, type Stage } from "@/lib/staff/shared";
-import { rupees, showDay, isoDay, todayIST } from "@/lib/staff/format";
-import { inputCls } from "@/components/admin/ui";
+import { can, ACTIVE_LINE } from "@/lib/staff/shared";
+import { balances } from "@/lib/staff/data";
+import { dayDate, todayIST, showDay, daysLeft } from "@/lib/staff/format";
+import { Tile, Pill } from "@/components/staff/ui";
 
-export default async function Jobs({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string; q?: string }>;
-}) {
+export default async function Dashboard() {
   const me = await requireStaff();
-  const sp = await searchParams;
-  const view = sp.view ?? "open";
-  const q = (sp.q ?? "").trim().slice(0, 60);
-  const today = todayIST();
-  const mine: Prisma.WorkOrderWhereInput = can.seeAllOrders(me.role) ? {} : { assignedToId: me.id };
-  const open: Prisma.WorkOrderWhereInput = { stage: { in: OPEN_STAGES } };
+  if (!can.orders(me.role)) redirect("/staff/tasks");
+  const today = dayDate(todayIST());
+  const in5 = dayDate(todayIST(5));
+  const monthStart = dayDate(todayIST().slice(0, 7) + "-01");
+  const open = { status: { in: ACTIVE_LINE } };
 
-  const byView: Prisma.WorkOrderWhereInput =
-    view === "today"
-      ? { ...open, dueDate: new Date(today) }
-      : view === "overdue"
-        ? { ...open, dueDate: { lt: new Date(today) } }
-        : view === "all"
-          ? {}
-          : isStage(view)
-            ? { stage: view }
-            : open;
-  const search: Prisma.WorkOrderWhereInput = q
-    ? {
-        OR: [
-          { customerName: { contains: q, mode: "insensitive" } },
-          ...(can.seeContact(me.role) ? [{ phone: { contains: q } }] : []),
-          ...(/^#?\d{1,8}$/.test(q) ? [{ number: Number(q.replace("#", "")) }] : []),
-        ],
-      }
-    : {};
-
-  const [jobs, openCount, todayCount, overdueCount] = await Promise.all([
-    db.workOrder.findMany({
-      where: { AND: [mine, q ? search : byView] },
-      include: { assignedTo: { select: { name: true } } },
-      orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { number: "desc" }],
-      take: 200,
-    }),
-    db.workOrder.count({ where: { AND: [mine, open] } }),
-    db.workOrder.count({ where: { AND: [mine, open, { dueDate: new Date(today) }] } }),
-    db.workOrder.count({ where: { AND: [mine, open, { dueDate: { lt: new Date(today) } }] } }),
+  const [totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday] = await Promise.all([
+    db.orderLine.count({ where: { status: { not: "cancelled" } } }),
+    db.orderLine.count({ where: { status: { not: "cancelled" }, createdAt: { gte: monthStart } } }),
+    db.orderLine.count({ where: open }),
+    db.orderLine.count({ where: { ...open, deliveryDate: today } }),
+    db.orderLine.count({ where: { ...open, deliveryDate: { lt: today } } }),
+    db.orderLine.count({ where: { ...open, deliveryDate: { gt: today, lte: in5 } } }),
+    db.orderLine.findMany({ where: open, orderBy: [{ deliveryDate: { sort: "asc", nulls: "last" } }], take: 8, include: { order: { include: { client: true } } } }),
+    balances(),
+    db.appointment.count({ where: { at: { gte: new Date(`${todayIST()}T00:00:00+05:30`), lt: new Date(`${todayIST(1)}T00:00:00+05:30`) } } }),
   ]);
-
-  const tabs = [
-    ["open", `Open (${openCount})`],
-    ["today", `Due today (${todayCount})`],
-    ["overdue", `Overdue (${overdueCount})`],
-    ...Object.entries(STAGES),
-    ["all", "All"],
-  ];
+  const pendingBills = [...bal.values()].filter((b) => b.due > 0).length;
 
   return (
-    <div className="space-y-4">
-      <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder={can.seeContact(me.role) ? "Name, phone or job number" : "Name or job number"} className={inputCls} />
-        <button className="btn-outline !py-2 !text-[12px]">Search</button>
-      </form>
-      <div className="flex gap-1 overflow-x-auto pb-1">
-        {tabs.map(([k, label]) => (
-          <Link key={k} href={`/staff?view=${k}`} className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${!q && view === k ? "border-brand bg-brand text-white" : "border-line bg-white text-muted"}`}>
-            {label}
-          </Link>
-        ))}
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold text-brand-dark">Dashboard</h1>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label="Total products" value={totalLines} sub={`${newThisMonth} this month`} />
+        <Tile label="Pending deliveries" value={pendingDeliveries} sub={`${dueToday} today`} />
+        <Tile label="Pending bills" value={pendingBills} sub={pendingBills ? "Needs attention" : "All clear"} />
+        <Tile label="Appointments" value={apptToday} sub="Today's schedule" />
       </div>
-      {!jobs.length && <p className="py-8 text-center text-sm text-faint">No jobs here.</p>}
-      <ul className="space-y-2">
-        {jobs.map((j) => {
-          const late = OPEN_STAGES.includes(j.stage) && j.dueDate && isoDay(j.dueDate) < today;
-          return (
-            <li key={j.id}>
-              <Link href={`/staff/orders/${j.id}`} className="block rounded-lg border border-line bg-white p-3 hover:border-brand">
-                <div className="flex items-start justify-between gap-2">
-                  <b className="text-ink">#{j.number} · {j.customerName}</b>
-                  <span className="shrink-0 rounded-full bg-[#f1f1f1] px-2 py-0.5 text-[11px] font-bold">{STAGES[j.stage as Stage] ?? j.stage}</span>
-                </div>
-                <p className="mt-1 line-clamp-2 whitespace-pre-line text-[13px] text-muted">{j.garments}</p>
-                <p className="mt-1 text-xs text-faint">
-                  <span className={late ? "font-bold text-brand" : ""}>Delivery: {showDay(j.dueDate)}{late ? " (late)" : ""}</span>
-                  {" · "}
-                  {j.assignedTo?.name ?? "Not assigned"}
-                  {can.seeMoney(me.role) && j.total > j.advance && ` · Balance ${rupees(j.total - j.advance)}`}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="grid gap-5 lg:grid-cols-[1fr_260px]">
+        <div className="rounded-xl border border-line bg-white p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold">Due orders</h2>
+            <Link href="/staff/orders" className="text-sm font-semibold text-brand">View all</Link>
+          </div>
+          {!due.length && <p className="py-6 text-center text-sm text-faint">Nothing pending.</p>}
+          <ul className="divide-y divide-line">
+            {due.map((l) => {
+              const d = daysLeft(l.deliveryDate);
+              return (
+                <li key={l.id}>
+                  <Link href={`/staff/orders/${l.orderId}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
+                    <span className="min-w-0">
+                      <b className="block truncate text-ink">#{l.order.number} · {l.order.client.name}</b>
+                      <span className="block truncate text-xs text-muted">{l.name}{l.description ? ` – ${l.description}` : ""}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-xs">
+                      {showDay(l.deliveryDate)}
+                      {d && <span className="mt-0.5 block"><Pill tone={d.tone}>{d.label}</Pill></span>}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div className="space-y-3">
+          <h2 className="font-bold">Requires action</h2>
+          <Link href="/staff/orders?view=delayed"><Tile label="Overdue orders" value={overdue} tone="!border-red-200 !bg-red-50" /></Link>
+          <Link href="/staff/orders?view=today"><Tile label="Due today" value={dueToday} tone="!border-orange-200 !bg-orange-50" /></Link>
+          <Link href="/staff/orders?view=soon"><Tile label="Due in next 5 days" value={dueSoon} tone="!border-amber-200 !bg-amber-50" /></Link>
+        </div>
+      </div>
     </div>
   );
 }

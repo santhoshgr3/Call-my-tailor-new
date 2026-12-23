@@ -1,0 +1,127 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { requireStaff } from "./auth";
+import { can, TEMPLATES, DEFAULT_MEASUREMENTS } from "./shared";
+import { getShop, saveShop } from "./data";
+
+const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
+const back = (msg = "saved") => redirect(`/staff/settings?${msg}=1`);
+
+export async function saveShopDetails(fd: FormData) {
+  await requireStaff(can.settings);
+  const cur = await getShop();
+  await saveShop({
+    ...cur,
+    name: text(fd, "name", 80) || cur.name,
+    legalName: text(fd, "legalName", 120),
+    address: text(fd, "address", 300),
+    phone: text(fd, "phone", 30),
+    gst: text(fd, "gst", 30),
+    terms: text(fd, "terms", 1000),
+  });
+  back();
+}
+
+export async function saveTaskList(fd: FormData) {
+  await requireStaff(can.settings);
+  const cur = await getShop();
+  const tasks = [...new Set(text(fd, "tasks", 1000).split(/[\n,]/).map((t) => t.trim().slice(0, 40)).filter(Boolean))].slice(0, 30);
+  if (tasks.length) await saveShop({ ...cur, tasks });
+  back();
+}
+
+const picked = (fd: FormData, k: string) => fd.getAll(k).map(String).filter(Boolean);
+
+export async function saveWorkRole(fd: FormData) {
+  await requireStaff(can.settings);
+  const id = text(fd, "id", 40);
+  const name = text(fd, "name", 60);
+  if (!name) back("error");
+  const tasks = JSON.stringify(picked(fd, "tasks"));
+  try {
+    if (id) await db.workRole.update({ where: { id }, data: { name, tasks } });
+    else await db.workRole.create({ data: { name, tasks } });
+  } catch {
+    back("error");
+  }
+  back();
+}
+
+export async function deleteWorkRole(fd: FormData) {
+  await requireStaff(can.settings);
+  await db.workRole.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
+  back();
+}
+
+export async function addMeasurement(fd: FormData) {
+  await requireStaff(can.settings);
+  const name = text(fd, "name", 60);
+  if (name) await db.measurement.upsert({ where: { name }, create: { name, sortOrder: await db.measurement.count() }, update: {} });
+  back();
+}
+
+export async function deleteMeasurement(fd: FormData) {
+  await requireStaff(can.settings);
+  await db.measurement.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
+  back();
+}
+
+export async function saveProductType(fd: FormData) {
+  await requireStaff(can.settings);
+  const id = text(fd, "id", 40);
+  const name = text(fd, "name", 80);
+  const gender = ["male", "female", "unisex"].includes(text(fd, "gender", 10)) ? text(fd, "gender", 10) : "unisex";
+  if (!name) back("error");
+  const shop = await getShop();
+  const steps = shop.tasks
+    .filter((t) => picked(fd, "tasks").includes(t))
+    .map((t) => ({ name: t, rate: Math.max(0, Math.round(Number(fd.get(`rate_${t}`)) || 0)) }));
+  const data = {
+    name,
+    gender,
+    price: Math.max(0, Math.round(Number(fd.get("price")) || 0)),
+    measurements: JSON.stringify(picked(fd, "measurements")),
+    tasks: JSON.stringify(steps),
+    isActive: fd.get("isActive") === "on" || !id,
+  };
+  if (id) await db.productType.update({ where: { id }, data });
+  else await db.productType.create({ data });
+  back();
+}
+
+export async function deleteProductType(fd: FormData) {
+  await requireStaff(can.settings);
+  await db.productType.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
+  back();
+}
+
+/** Starter garment types, measurements and work steps — only adds what is missing. */
+export async function loadTemplates() {
+  await requireStaff(can.settings);
+  const shop = await getShop();
+  for (const [i, name] of DEFAULT_MEASUREMENTS.entries())
+    await db.measurement.upsert({ where: { name }, create: { name, sortOrder: i }, update: {} });
+  const have = new Set((await db.productType.findMany({ select: { name: true } })).map((t) => t.name.toLowerCase()));
+  for (const t of TEMPLATES) {
+    if (have.has(t.name.toLowerCase())) continue;
+    await db.productType.create({
+      data: {
+        name: t.name,
+        gender: t.gender,
+        measurements: JSON.stringify(t.measurements),
+        tasks: JSON.stringify(t.tasks.filter((x) => shop.tasks.includes(x)).map((name) => ({ name, rate: 0 }))),
+      },
+    });
+  }
+  const roles: [string, string[]][] = [
+    ["Cutting", ["Marking", "Cutting"]],
+    ["Tailoring", ["Stitching"]],
+    ["Embroidery", ["Embroidery"]],
+    ["Finishing", ["Finishing", "Trial", "Packing"]],
+  ];
+  for (const [name, tasks] of roles)
+    await db.workRole.upsert({ where: { name }, create: { name, tasks: JSON.stringify(tasks.filter((x) => shop.tasks.includes(x))) }, update: {} });
+  back();
+}
