@@ -1,6 +1,6 @@
 /** Constants and permission rules for the staff app (safe to import anywhere). */
 export const USER_TYPES = {
-  manager: "Manager",
+  manager: "Admin",
   frontdesk: "Front desk",
   employee: "Employee",
 } as const;

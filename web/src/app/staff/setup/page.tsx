@@ -11,7 +11,7 @@ export default async function StaffSetup({ searchParams }: { searchParams: Promi
   if (await db.staff.count({ where: { role: "manager" } })) redirect("/staff/login");
   return (
     <main className="mx-auto max-w-sm px-4 py-12">
-      <h1 className="mb-6 text-center text-2xl font-bold text-brand-dark">Create the first manager</h1>
+      <h1 className="mb-6 text-center text-2xl font-bold text-brand-dark">Create the first admin</h1>
       <Card>
         <form action={createFirstManager} className="space-y-4">
           {error && <p className="text-sm font-semibold text-brand">Fill every box. Username 3+ letters, password 8+.</p>}

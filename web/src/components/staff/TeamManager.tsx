@@ -17,7 +17,7 @@ export async function TeamManager({ back, selfId, error, saved }: { back: "staff
       {error && <p className="text-sm font-semibold text-brand">{error === "taken" ? "That username is already used." : "Fill every box. Username 3+ letters, password 8+."}</p>}
       <Card>
         <h2 className="mb-1 font-bold">Add an employee</h2>
-        <p className="mb-3 text-xs text-faint"><b>Access</b> decides what they can open. <b>Work role</b> (Cutting, Tailoring ...) decides which steps they can be given. Add work roles in Settings.</p>
+        <p className="mb-3 text-xs text-faint"><b>Access</b> decides what they can open: Admin = everything including employees and settings; Front desk = orders, clients, billing, calendar; Employee = only their own tasks. <b>Work role</b> (Cutting, Tailoring ...) decides which steps they can be given. Add work roles in Settings.</p>
         <form action={addStaff} className="grid gap-3 sm:grid-cols-3">
           <input type="hidden" name="back" value={back} />
           <Field label="Name"><input name="name" required className={inputCls} /></Field>
