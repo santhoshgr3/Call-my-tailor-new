@@ -5,7 +5,7 @@ import { USER_TYPES } from "@/lib/staff/shared";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 
 /** Add / edit staff accounts. Used by /staff/employees (manager) and /admin/staff (website admin). */
-export async function TeamManager({ back, selfId, error, saved }: { back: "staff" | "admin"; selfId: string | null; error?: string; saved?: string }) {
+export async function TeamManager({ back, selfId, error, saved, created }: { back: "staff" | "admin"; selfId: string | null; error?: string; saved?: string; created?: string }) {
   const [staff, roles] = await Promise.all([
     db.staff.findMany({ select: { id: true, name: true, username: true, phone: true, role: true, workRoleId: true, isActive: true }, orderBy: [{ isActive: "desc" }, { name: "asc" }] }),
     db.workRole.findMany({ orderBy: { name: "asc" } }),
@@ -14,7 +14,11 @@ export async function TeamManager({ back, selfId, error, saved }: { back: "staff
   const roleOpts = [<option key="" value="">— none —</option>, ...roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)];
   return (
     <div className="space-y-4">
-      {saved && <p className="text-sm font-semibold text-green-700">Saved.</p>}
+      {created ? (
+        <p className="rounded-lg bg-green-50 p-3 text-sm font-semibold text-green-800">
+          Account created. They log in with username <b className="font-mono">{created}</b> and the password you just typed (username is always lowercase, no spaces).
+        </p>
+      ) : saved ? <p className="text-sm font-semibold text-green-700">Saved.</p> : null}
       {error && <p className="text-sm font-semibold text-brand">{error === "taken" ? "That username is already used." : "Fill every box. Username 3+ letters, password 8+."}</p>}
       <Card>
         <h2 className="mb-1 font-bold">Add an employee</h2>
@@ -25,7 +29,7 @@ export async function TeamManager({ back, selfId, error, saved }: { back: "staff
           <Field label="Mobile"><input name="phone" type="tel" className={inputCls} /></Field>
           <Field label="Access"><select name="role" defaultValue="employee" className={inputCls}>{types}</select></Field>
           <Field label="Work role"><select name="workRoleId" className={inputCls}>{roleOpts}</select></Field>
-          <Field label="Username"><input name="username" required minLength={3} autoCapitalize="none" autoComplete="off" className={inputCls} /></Field>
+          <Field label="Username"><input name="username" required minLength={3} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="new-username" placeholder="e.g. ravi" className={inputCls} /></Field>
           <Field label="Password" hint="At least 8 characters"><input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputCls} /></Field>
           <div><SubmitButton>Add</SubmitButton></div>
         </form>

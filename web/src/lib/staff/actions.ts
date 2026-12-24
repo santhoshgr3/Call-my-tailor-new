@@ -81,7 +81,7 @@ export async function addStaff(fd: FormData) {
       passwordHash: await hashPassword(pw),
     },
   });
-  redirect(`${back}?saved=1`);
+  redirect(`${back}?saved=1&created=${encodeURIComponent(user)}`);
 }
 
 export async function updateStaff(fd: FormData) {
