@@ -497,6 +497,7 @@ model Client {
   phone     String       @unique
   address   String?
   notes     String?
+  profile   String       @default("{}") // saved body measurements, always in inches; "_on" = date last updated
   orders    StaffOrder[]
   createdAt DateTime     @default(now())
 }
@@ -542,6 +543,12 @@ model OrderLine {
   customizations   String         @default("[]")
   notes            String?
   measurements     String         @default("{}")
+  unit             String         @default("in") // in | cm: the unit the measurements were taken in
+  fit              String? // slim | regular | relaxed | classic
+  bodyNotes        String? // posture / body-type notes for the cutter
+  measuredBy       String?
+  measuredOn       DateTime?
+  trialDate        DateTime? // first fitting
   tasks            StaffTask[]
   createdAt        DateTime       @default(now())
 

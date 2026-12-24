@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Card, Field, inputCls } from "@/components/admin/ui";
+import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum } from "@/lib/staff/shared";
 
 export type TypeOpt = { id: string; name: string; gender: string; price: number; measurements: string[] };
 
@@ -21,12 +22,17 @@ type Line = {
   customizations: string[];
   notes: string;
   measurements: Record<string, string>;
+  unit: "in" | "cm";
+  fit: string;
+  body: Record<string, string>;
+  bodyNote: string;
+  trialDate: string;
 };
 
 const blank = (key: number): Line => ({
   key, productTypeId: "", name: "", description: "", qty: "1", price: "", deliveryDate: "",
   isAlteration: false, hasReference: false, sourcingRequired: false, rush: false,
-  customizations: [], notes: "", measurements: {},
+  customizations: [], notes: "", measurements: {}, unit: "in", fit: "", body: {}, bodyNote: "", trialDate: "",
 });
 
 function Save() {
@@ -51,12 +57,33 @@ export function OrderForm({
   const [advance, setAdvance] = useState("");
   const [mode, setMode] = useState("cash");
   const [next, setNext] = useState(2);
+  const [saved, setSaved] = useState<{ profile: Record<string, string>; on: string | null; orders: number } | null>(null);
   const byId = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
 
+  async function lookup(phone: string) {
+    const d = phone.replace(/\D/g, "");
+    if (d.length < 10) return setSaved(null);
+    const r = await fetch(`/staff/api/client?phone=${d.slice(-10)}`).then((x) => x.json()).catch(() => null);
+    if (!r?.found) return setSaved(null);
+    setC((p) => ({ ...p, name: p.name || r.name, address: p.address || r.address }));
+    setSaved({ profile: r.profile ?? {}, on: r.profileOn, orders: r.orders });
+    // fill measurement boxes that are still empty on lines already chosen
+    setLines((ls) => ls.map((l) => ({ ...l, measurements: Object.fromEntries(Object.entries(l.measurements).map(([k, v]) => [k, v || (r.profile?.[k] ? String(fromInches(Number(r.profile[k]), l.unit)) : "")])) })));
+  }
   const upd = (key: number, patch: Partial<Line>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const pick = (key: number, id: string) => {
     const t = byId.get(id);
-    upd(key, t ? { productTypeId: id, name: t.name, price: String(t.price || ""), measurements: Object.fromEntries(t.measurements.map((m) => [m, ""])) } : { productTypeId: "", measurements: {} });
+    upd(key, t ? { productTypeId: id, name: t.name, price: String(t.price || ""), measurements: Object.fromEntries(t.measurements.map((m) => [m, saved?.profile[m] ? String(fromInches(Number(saved.profile[m]), "in")) : ""])) } : { productTypeId: "", measurements: {} });
+  };
+  const setUnit = (l: Line, unit: "in" | "cm") => {
+    if (unit === l.unit) return;
+    const conv = Object.fromEntries(
+      Object.entries(l.measurements).map(([k, v]) => {
+        const n = toNum(v);
+        return [k, Number.isFinite(n) ? String(Math.round((unit === "cm" ? n * 2.54 : n / 2.54) * 10) / 10) : v];
+      }),
+    );
+    upd(l.key, { unit, measurements: conv });
   };
   const total = lines.reduce((s, l) => s + (Number(l.price) || 0) * (Number(l.qty) || 0), 0);
 
@@ -78,6 +105,10 @@ export function OrderForm({
       customizations: l.customizations,
       notes: l.notes,
       measurements: l.measurements,
+      unit: l.unit,
+      fit: l.fit,
+      trialDate: l.trialDate,
+      bodyNotes: [...Object.entries(l.body).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), l.bodyNote.trim()].filter(Boolean).join(" · "),
     })),
   });
 
@@ -94,7 +125,7 @@ export function OrderForm({
         <h2 className="mb-3 font-bold">Customer details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name *"><input value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} required className={inputCls} /></Field>
-          <Field label="Mobile number *" hint="10 digits"><input value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} required type="tel" inputMode="numeric" className={inputCls} /></Field>
+          <Field label="Mobile number *" hint="10 digits"><input value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} onBlur={(e) => lookup(e.target.value)} required type="tel" inputMode="numeric" className={inputCls} /></Field>
           <Field label="Address"><input value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={inputCls} /></Field>
           <Field label="Order source">
             <select value={c.source} onChange={(e) => setC({ ...c, source: e.target.value })} className={inputCls}>
@@ -103,6 +134,12 @@ export function OrderForm({
           </Field>
           <Field label="Reference (who referred)"><input value={c.reference} onChange={(e) => setC({ ...c, reference: e.target.value })} className={inputCls} /></Field>
         </div>
+        {saved && (
+          <p className="mt-3 rounded-lg bg-green-50 p-2.5 text-sm font-semibold text-green-800">
+            Returning customer ({saved.orders} earlier order{saved.orders === 1 ? "" : "s"}).{" "}
+            {Object.keys(saved.profile).length ? `Saved measurements from ${saved.on ?? "earlier"} will fill in automatically — please re-check them with the customer.` : "No measurements saved yet."}
+          </p>
+        )}
       </Card>
 
       {lines.map((l, i) => {
@@ -125,6 +162,7 @@ export function OrderForm({
               <Field label="Product name *"><input value={l.name} onChange={(e) => upd(l.key, { name: e.target.value })} required className={inputCls} /></Field>
               <Field label="Description (colour, fabric)"><input value={l.description} onChange={(e) => upd(l.key, { description: e.target.value })} className={inputCls} /></Field>
               <Field label="Delivery date *"><input type="date" value={l.deliveryDate} onChange={(e) => upd(l.key, { deliveryDate: e.target.value })} required className={inputCls} /></Field>
+              <Field label="First trial / fitting date" hint="Optional"><input type="date" value={l.trialDate} max={l.deliveryDate || undefined} onChange={(e) => upd(l.key, { trialDate: e.target.value })} className={inputCls} /></Field>
               <Field label="Price per piece (₹)"><input type="number" min={0} inputMode="numeric" value={l.price} onChange={(e) => upd(l.key, { price: e.target.value })} className={inputCls} /></Field>
               <Field label="Quantity"><input type="number" min={1} inputMode="numeric" value={l.qty} onChange={(e) => upd(l.key, { qty: e.target.value })} className={inputCls} /></Field>
             </div>
@@ -135,15 +173,55 @@ export function OrderForm({
               {flag(l, "rush", "Rush")}
             </div>
             {t && t.measurements.length > 0 && (
-              <div className="mt-4">
-                <p className="mb-2 text-xs font-bold uppercase text-faint">Measurements (inches)</p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {t.measurements.map((m) => (
-                    <label key={m} className="block text-xs font-semibold text-muted">
-                      {m}
-                      <input value={l.measurements[m] ?? ""} onChange={(e) => upd(l.key, { measurements: { ...l.measurements, [m]: e.target.value } })} inputMode="decimal" className={`${inputCls} mt-1`} />
+              <div className="mt-4 rounded-xl border border-line bg-soft/50 p-3">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase text-faint">Measurements ({l.unit === "cm" ? "centimetres" : "inches"})</p>
+                  <div className="flex gap-1">
+                    {(["in", "cm"] as const).map((u) => (
+                      <button key={u} type="button" onClick={() => setUnit(l, u)} className={`rounded-full border px-3 py-0.5 text-xs font-bold ${l.unit === u ? "border-brand bg-brand text-white" : "border-line bg-white text-muted"}`}>{u === "in" ? "Inches" : "Cm"}</button>
+                    ))}
+                  </div>
+                </div>
+                {["Upper body", "Lengths", "Lower body", "Other"].map((g) => {
+                  const names = t.measurements.filter((m) => measureGroup(m) === g);
+                  if (!names.length) return null;
+                  return (
+                    <div key={g} className="mb-3">
+                      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-brand">{g}</p>
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {names.map((m) => {
+                          const v = l.measurements[m] ?? "";
+                          const bad = v.trim() !== "" && !Number.isFinite(toNum(v));
+                          return (
+                            <label key={m} className="block text-xs font-semibold text-muted" title={MEASURE_HINTS[m]}>
+                              {m}
+                              <input value={v} onChange={(e) => upd(l.key, { measurements: { ...l.measurements, [m]: e.target.value } })} inputMode="decimal" placeholder={l.unit} aria-invalid={bad} className={`${inputCls} mt-1 ${bad ? "!border-red-500" : ""}`} />
+                              {MEASURE_HINTS[m] && <span className="mt-0.5 block text-[10px] font-normal leading-tight text-faint">{MEASURE_HINTS[m]}</span>}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="mt-4 grid gap-3 sm:grid-cols-4">
+                  <label className="block text-xs font-semibold text-muted">Fit
+                    <select value={l.fit} onChange={(e) => upd(l.key, { fit: e.target.value })} className={`${inputCls} mt-1`}>
+                      <option value="">—</option>
+                      {Object.entries(FITS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                    </select>
+                  </label>
+                  {BODY_OPTIONS.map((o) => (
+                    <label key={o.key} className="block text-xs font-semibold text-muted">{o.key}
+                      <select value={l.body[o.key] ?? ""} onChange={(e) => upd(l.key, { body: { ...l.body, [o.key]: e.target.value } })} className={`${inputCls} mt-1`}>
+                        <option value="">—</option>
+                        {o.choices.map((x) => <option key={x}>{x}</option>)}
+                      </select>
                     </label>
                   ))}
+                  <label className="block text-xs font-semibold text-muted sm:col-span-4">Other body notes for the cutter
+                    <input value={l.bodyNote} onChange={(e) => upd(l.key, { bodyNote: e.target.value })} placeholder="e.g. right shoulder lower, prefers longer jacket" className={`${inputCls} mt-1`} />
+                  </label>
                 </div>
               </div>
             )}

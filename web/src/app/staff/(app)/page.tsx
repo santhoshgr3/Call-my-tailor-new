@@ -15,7 +15,9 @@ export default async function Dashboard() {
   const monthStart = dayDate(todayIST().slice(0, 7) + "-01");
   const open = { status: { in: ACTIVE_LINE } };
 
-  const [sourceDue, outDue, totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday] = await Promise.all([
+  const [trialsSoon, readyList, sourceDue, outDue, totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday] = await Promise.all([
+    db.orderLine.findMany({ where: { ...open, trialDate: { gte: today, lte: in5 } }, orderBy: { trialDate: "asc" }, take: 6, include: { order: { include: { client: true } } } }),
+    db.orderLine.findMany({ where: { status: "ready" }, orderBy: { createdAt: "asc" }, take: 6, include: { order: { include: { client: true } } } }),
     db.sourcingItem.findMany({ where: { status: { not: "received" }, dueOn: { lte: in5 } }, orderBy: { dueOn: "asc" }, take: 6, include: { line: { select: { orderId: true, order: { select: { number: true } } } } } }),
     db.staffTask.findMany({ where: { vendorId: { not: null }, status: { not: "done" } }, orderBy: { dueOn: { sort: "asc", nulls: "last" } }, take: 6, include: { vendor: { select: { name: true } }, line: { select: { name: true, orderId: true, order: { select: { number: true } } } } } }),
     db.orderLine.count({ where: { status: { not: "cancelled" } } }),
@@ -71,6 +73,16 @@ export default async function Dashboard() {
           <Link href="/staff/orders?view=delayed"><Tile label="Overdue orders" value={overdue} tone="!border-red-200 !bg-red-50" /></Link>
           <Link href="/staff/orders?view=today"><Tile label="Due today" value={dueToday} tone="!border-orange-200 !bg-orange-50" /></Link>
           <Link href="/staff/orders?view=soon"><Tile label="Due in next 5 days" value={dueSoon} tone="!border-amber-200 !bg-amber-50" /></Link>
+          <div className="rounded-xl border border-line bg-white p-3">
+            <p className="mb-1 text-xs font-bold text-faint">Trials in next 5 days</p>
+            {!trialsSoon.length && <p className="text-xs text-faint">No fittings coming up.</p>}
+            {trialsSoon.map((l) => <Link key={l.id} href={`/staff/orders/${l.orderId}`} className="block truncate py-0.5 text-xs hover:text-brand">{showDay(l.trialDate)} · #{l.order.number} {l.order.client.name} · {l.name}</Link>)}
+          </div>
+          <div className="rounded-xl border border-line bg-white p-3">
+            <p className="mb-1 flex justify-between text-xs font-bold text-faint"><span>Ready to hand over</span><Link href="/staff/orders?view=ready" className="text-brand">All</Link></p>
+            {!readyList.length && <p className="text-xs text-faint">Nothing waiting.</p>}
+            {readyList.map((l) => <Link key={l.id} href={`/staff/orders/${l.orderId}`} className="block truncate py-0.5 text-xs hover:text-brand">#{l.order.number} {l.order.client.name} · {l.name}</Link>)}
+          </div>
           <div className="rounded-xl border border-line bg-white p-3">
             <p className="mb-1 flex justify-between text-xs font-bold text-faint"><span>Sourcing due soon</span><Link href="/staff/sourcing" className="text-brand">All</Link></p>
             {!sourceDue.length && <p className="text-xs text-faint">Nothing due.</p>}

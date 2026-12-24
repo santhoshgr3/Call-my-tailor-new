@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
-import { can } from "./shared";
+import { can, parseMap, toNum } from "./shared";
 import { todayIST } from "./format";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -70,4 +70,26 @@ export async function deleteExpense(fd: FormData) {
   await requireStaff(can.expenses);
   await db.expense.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
   redirect(`/staff/expenses?m=${text(fd, "m", 7)}`);
+}
+
+
+/** Edit a client's saved body measurements (inches). */
+export async function saveClientProfile(fd: FormData) {
+  await requireStaff(can.clients);
+  const id = text(fd, "id", 40);
+  const c = await db.client.findUnique({ where: { id }, select: { profile: true } });
+  if (!c) redirect("/staff/clients");
+  const profile: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("m_")) continue;
+    const n = toNum(String(v));
+    if (Number.isFinite(n) && n > 0 && n < 160) profile[k.slice(2, 62)] = String(Math.round(n * 10) / 10);
+  }
+  const nn = text(fd, "newName", 60);
+  const nv = toNum(text(fd, "newValue", 10));
+  if (nn && Number.isFinite(nv) && nv > 0 && nv < 160) profile[nn] = String(Math.round(nv * 10) / 10);
+  profile._on = todayIST();
+  void parseMap;
+  await db.client.update({ where: { id }, data: { profile: JSON.stringify(profile) } });
+  redirect("/staff/clients");
 }

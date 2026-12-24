@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can } from "@/lib/staff/shared";
+import { can, parseMap } from "@/lib/staff/shared";
+import { saveClientProfile } from "@/lib/staff/misc-actions";
 import { balances } from "@/lib/staff/data";
 import { rupees, showDay } from "@/lib/staff/format";
 import { inputCls } from "@/components/admin/ui";
@@ -31,7 +32,24 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               const last = c.orders.map((o) => o.createdAt).sort((a, b) => b.getTime() - a.getTime())[0];
               return (
                 <tr key={c.id} className="border-t border-line">
-                  <td className="p-3 font-semibold"><Link href={`/staff/orders?q=${c.phone}`} className="text-brand">{c.name}</Link>{c.address && <span className="block text-xs font-normal text-faint">{c.address}</span>}</td>
+                  <td className="p-3 font-semibold"><Link href={`/staff/orders?q=${c.phone}`} className="text-brand">{c.name}</Link>{c.address && <span className="block text-xs font-normal text-faint">{c.address}</span>}
+                    {(() => {
+                      const { _on, ...prof } = parseMap(c.profile);
+                      return (
+                        <details className="mt-1 text-xs font-normal">
+                          <summary className="cursor-pointer text-muted">Saved measurements ({Object.keys(prof).length}){_on ? ` · ${_on}` : ""}</summary>
+                          <form action={saveClientProfile} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                            <input type="hidden" name="id" value={c.id} />
+                            {Object.entries(prof).map(([k, v]) => <label key={k} className="text-faint">{k}<input name={`m_${k}`} defaultValue={v} inputMode="decimal" className="mt-0.5 w-full rounded border border-line px-2 py-1 text-ink" /></label>)}
+                            <label className="text-faint">New point<input name="newName" placeholder="e.g. Chest" className="mt-0.5 w-full rounded border border-line px-2 py-1" /></label>
+                            <label className="text-faint">Inches<input name="newValue" inputMode="decimal" className="mt-0.5 w-full rounded border border-line px-2 py-1" /></label>
+                            <button className="btn-outline !py-1 !text-[11px] self-end">Save</button>
+                          </form>
+                          <p className="mt-1 text-faint">Always in inches. These fill in on the client&apos;s next order.</p>
+                        </details>
+                      );
+                    })()}
+                  </td>
                   <td>{c.phone}</td><td>{c.orders.length}</td><td>{rupees(t)}</td><td className={due ? "font-bold text-brand" : ""}>{rupees(due)}</td><td>{last ? showDay(last) : "—"}</td>
                 </tr>
               );

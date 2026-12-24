@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
+import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
 import { addPayment, addSourcing, assignTask, outsourceTask, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
 import { deleteImage } from "@/lib/staff/ops-actions";
 import { ImageUpload } from "@/components/staff/ImageUpload";
@@ -44,6 +44,15 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       `\nTotal ${rupees(b.total)} · Paid ${rupees(b.paid)} · Balance ${rupees(b.due)}`,
   );
 
+  const wa = (msg: string) => `https://wa.me/91${o.client.phone}?text=${encodeURIComponent(msg)}`;
+  const first = o.lines.find((l) => l.status !== "cancelled");
+  const hi = `Hello ${o.client.name}, `;
+  const messages: [string, string][] = [
+    ["Trial reminder", `${hi}this is Call My Tailor. Your fitting for order #${o.number}${first?.trialDate ? ` is on ${showDay(first.trialDate)}` : " is due"}. Please visit us or reply to fix a time.`],
+    ["Ready for delivery", `${hi}your order #${o.number} is ready. ${b.due > 0 ? `Balance to pay: ${rupees(b.due)}. ` : ""}Please collect it or reply to arrange delivery. Thank you!`],
+    ...(b.due > 0 ? ([["Payment reminder", `${hi}a gentle reminder: ${rupees(b.due)} is pending for order #${o.number}. You can pay by UPI/cash at the shop. Thank you!`]] as [string, string][]) : []),
+  ];
+
   const Act = ({ lineId, act, label, tone = "btn-outline" }: { lineId: string; act: string; label: string; tone?: string }) => (
     <form action={setLine}>
       <input type="hidden" name="lineId" value={lineId} />
@@ -54,7 +63,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="space-y-4">
-      <Notice error={sp.error} saved={sp.saved} errors={{ amount: "The payment can't be more than the balance." }} />
+      <Notice error={sp.error} saved={sp.saved} errors={{ amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -66,7 +75,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href={`${back}/invoice`} className="btn-outline !py-1.5 !text-[11px]">Invoice</Link>
-            <a href={`https://wa.me/91${o.client.phone}?text=${share}`} target="_blank" rel="noreferrer" className="btn-outline !py-1.5 !text-[11px]">Share via WhatsApp</a>
+            <a href={`https://wa.me/91${o.client.phone}?text=${share}`} target="_blank" rel="noreferrer" className="btn-outline !py-1.5 !text-[11px]">Send order summary</a>
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-2 border-t border-line pt-3">
+            <span className="text-xs font-bold uppercase text-faint">WhatsApp the customer</span>
+            {messages.map(([label, msg]) => <a key={label} href={wa(msg)} target="_blank" rel="noreferrer" className="rounded-full border border-green-600 px-3 py-1 text-xs font-semibold text-green-700 hover:bg-green-50">{label}</a>)}
           </div>
         </div>
       </Card>
@@ -81,7 +94,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               <div>
                 <h2 className="font-bold">{l.name}{l.qty > 1 ? ` × ${l.qty}` : ""} <span className="font-normal text-muted">· {rupees(l.price)} each</span></h2>
                 {l.description && <p className="text-sm text-muted">{l.description}</p>}
-                <p className="mt-1 text-sm">Delivery: <b>{showDay(l.deliveryDate)}</b> {d && <Pill tone={d.tone}>{d.label}</Pill>}</p>
+                <p className="mt-1 text-sm">Delivery: <b>{showDay(l.deliveryDate)}</b> {d && <Pill tone={d.tone}>{d.label}</Pill>}{l.trialDate && <span className="ml-3">First trial: <b>{showDay(l.trialDate)}</b></span>}</p>
               </div>
               <div className="flex flex-wrap gap-1">
                 <Pill tone={STATUS_TONE[l.status]}>{LINE_STATUS[l.status as LineStatus]}</Pill>
@@ -95,9 +108,18 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
             {parseList(l.customizations).length > 0 && <p className="mt-2 text-sm"><b>Customizations:</b> {parseList(l.customizations).join(" · ")}</p>}
             {l.notes && <p className="mt-1 whitespace-pre-line text-sm"><b>Notes:</b> {l.notes}</p>}
-            {meas.length > 0 && (
-              <p className="mt-2 text-sm"><b>Measurements:</b> {meas.map(([k, v]) => `${k} ${v}`).join(" · ")}</p>
-            )}
+            {meas.length > 0 ? (
+              <div className="mt-3 rounded-xl border border-line bg-soft/50 p-3">
+                <p className="mb-2 text-xs font-bold uppercase text-faint">
+                  Measurements in {l.unit === "cm" ? "cm" : "inches"}{l.fit ? ` · ${FITS[l.fit as keyof typeof FITS] ?? l.fit} fit` : ""}
+                  {l.measuredBy ? ` · taken by ${l.measuredBy}${l.measuredOn ? ` on ${showDay(l.measuredOn)}` : ""}` : ""}
+                </p>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-4">
+                  {meas.map(([k, v]) => <div key={k} className="flex justify-between border-b border-line/60 py-0.5"><dt className="text-muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
+                </dl>
+                {l.bodyNotes && <p className="mt-2 text-sm"><b>Body notes:</b> {l.bodyNotes}</p>}
+              </div>
+            ) : <p className="mt-2 text-sm font-semibold text-amber-700">No measurements recorded yet — add them under Edit details.</p>}
 
             {l.tasks.length > 0 && (
               <div className="mt-3 overflow-x-auto">
@@ -210,9 +232,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <Field label="Price (₹)"><input name="price" type="number" min={0} defaultValue={l.price} className={inputCls} /></Field>
                 <Field label="Quantity"><input name="qty" type="number" min={1} defaultValue={l.qty} className={inputCls} /></Field>
                 <Field label="Delivery date"><input name="deliveryDate" type="date" defaultValue={isoDay(l.deliveryDate)} className={inputCls} /></Field>
+                <Field label="First trial date"><input name="trialDate" type="date" defaultValue={isoDay(l.trialDate)} className={inputCls} /></Field>
+                <Field label="Measuring unit"><select name="unit" defaultValue={l.unit} className={inputCls}><option value="in">Inches</option><option value="cm">Centimetres</option></select></Field>
+                <Field label="Fit"><select name="fit" defaultValue={l.fit ?? ""} className={inputCls}><option value="">—</option>{Object.entries(FITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+                <Field label="Body notes (posture, shoulders...)" className="sm:col-span-3"><input name="bodyNotes" defaultValue={l.bodyNotes ?? ""} className={inputCls} /></Field>
                 <Field label="Notes" className="sm:col-span-3"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
+                <p className="text-xs text-faint sm:col-span-3">If you switch the unit, retype the measurements in the new unit.</p>
                 {[...new Set([...parseList(l.productType?.measurements), ...meas.map(([k]) => k)])].map((k) => (
-                  <Field key={k} label={k}><input name={`m_${k}`} defaultValue={parseMap(l.measurements)[k]} className={inputCls} /></Field>
+                  <Field key={k} label={k} hint={MEASURE_HINTS[k]}><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /></Field>
                 ))}
                 <div className="sm:col-span-3"><SubmitButton>Save changes</SubmitButton></div>
               </form>

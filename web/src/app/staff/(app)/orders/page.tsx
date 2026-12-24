@@ -50,7 +50,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
     : byView[view];
 
   const [lines, total] = await Promise.all([
-    db.orderLine.findMany({ where, orderBy: [{ deliveryDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }], take: n, include: { order: { include: { client: true } } } }),
+    db.orderLine.findMany({ where, orderBy: [{ deliveryDate: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }], take: n, include: { order: { include: { client: true } }, tasks: { select: { status: true } } } }),
     db.orderLine.count({ where }),
   ]);
 
@@ -68,10 +68,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
       <div className="overflow-x-auto rounded-xl border border-line bg-white">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-soft text-left text-xs uppercase text-faint">
-            <tr><th className="p-3">Order</th><th>Client</th><th>Product</th><th>Delivery</th><th>Days left</th><th>Status</th><th /></tr>
+            <tr><th className="p-3">Order</th><th>Client</th><th>Product</th><th>Delivery</th><th>Days left</th><th>Progress</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
-            {!lines.length && <tr><td colSpan={7} className="p-8 text-center text-faint">No orders here.</td></tr>}
+            {!lines.length && <tr><td colSpan={8} className="p-8 text-center text-faint">No orders here.</td></tr>}
             {lines.map((l) => {
               const d = ACTIVE_LINE.includes(l.status) ? daysLeft(l.deliveryDate) : null;
               return (
@@ -84,8 +84,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
                       {l.hold && <Pill tone="bg-slate-200 text-slate-700">Hold</Pill>}
                       {l.isAlteration && <Pill tone="bg-amber-100 text-amber-700">Alteration</Pill>}
                     </span></td>
-                  <td className="py-3 pr-3 whitespace-nowrap">{showDay(l.deliveryDate)}</td>
+                  <td className="py-3 pr-3 whitespace-nowrap">{showDay(l.deliveryDate)}{l.trialDate && ACTIVE_LINE.includes(l.status) && <span className="block text-xs text-faint">Trial {showDay(l.trialDate)}</span>}</td>
                   <td className="py-3 pr-3">{d && <Pill tone={d.tone}>{d.label}</Pill>}</td>
+                  <td className="py-3 pr-3 text-xs">{l.tasks.length ? (<><div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-brand" style={{ width: `${Math.round((l.tasks.filter((t) => t.status === "done").length / l.tasks.length) * 100)}%` }} /></div><span className="text-faint">{l.tasks.filter((t) => t.status === "done").length}/{l.tasks.length} steps</span></>) : "—"}</td>
                   <td className="py-3 pr-3"><Pill tone={STATUS_TONE[l.status]}>{LINE_STATUS[l.status as LineStatus]}</Pill></td>
                   <td className="py-3 pr-3 whitespace-nowrap text-xs">
                     <Link href={`/staff/orders/${l.orderId}/spec/${l.id}`} className="font-semibold text-brand">Spec sheet</Link>{" · "}

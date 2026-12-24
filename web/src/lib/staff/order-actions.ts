@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
-import { can, normPhone, parseSteps, PAY_MODES, LINE_STATUS } from "./shared";
+import { can, normPhone, parseSteps, parseMap, PAY_MODES, LINE_STATUS, FITS, toNum, toInches, fromInches } from "./shared";
 import { dayDate } from "./format";
 import { balances } from "./data";
 
@@ -37,6 +37,10 @@ const Payload = z.object({
         customizations: z.array(z.string().max(200)).max(30).optional(),
         notes: z.string().max(2000).optional(),
         measurements: z.record(z.string().max(60), z.string().max(40)).optional(),
+        unit: z.enum(["in", "cm"]).optional(),
+        fit: z.string().max(10).optional(),
+        bodyNotes: z.string().max(300).optional(),
+        trialDate: z.union([isoDate, z.literal("")]).optional(),
       }),
     )
     .min(1)
@@ -45,6 +49,31 @@ const Payload = z.object({
 
 async function log(orderId: string, who: string, action: string, note?: string | null) {
   await db.orderLog.create({ data: { orderId, who, action, note: note || null } });
+}
+
+/** Keeps only sensible numbers ("40", "40.5", "40 1/2"); returns null if something typed is not a number. */
+function cleanMeasures(m: Record<string, string> | undefined, unit: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  const max = unit === "cm" ? 400 : 160;
+  for (const [k, raw] of Object.entries(m ?? {})) {
+    const v = String(raw).trim();
+    if (!v) continue;
+    const n = toNum(v);
+    if (!Number.isFinite(n) || n <= 0 || n > max) return null;
+    out[k.slice(0, 60)] = v;
+  }
+  return out;
+}
+
+/** Remember the client's body measurements (in inches) so the next order starts pre-filled. */
+async function rememberProfile(clientId: string, m: Record<string, string>, unit: string) {
+  const entries = Object.entries(m);
+  if (!entries.length) return;
+  const c = await db.client.findUnique({ where: { id: clientId }, select: { profile: true } });
+  const profile: Record<string, string> = parseMap(c?.profile);
+  for (const [k, v] of entries) profile[k] = String(fromInches(toInches(toNum(v), unit), "in"));
+  profile._on = new Date().toISOString().slice(0, 10);
+  await db.client.update({ where: { id: clientId }, data: { profile: JSON.stringify(profile) } });
 }
 
 export async function createOrder(fd: FormData) {
@@ -58,6 +87,9 @@ export async function createOrder(fd: FormData) {
   const phone = normPhone(p.phone);
   if (!phone) redirect("/staff/orders/new?error=phone");
   if ((p.advance ?? 0) > p.lines.reduce((s, l) => s + l.price * l.qty, 0)) redirect("/staff/orders/new?error=advance");
+
+  const cleaned = p.lines.map((l) => cleanMeasures(l.measurements, l.unit ?? "in"));
+  if (cleaned.some((c) => c === null)) redirect("/staff/orders/new?error=measure");
 
   const client = await db.client.upsert({
     where: { phone },
@@ -77,7 +109,7 @@ export async function createOrder(fd: FormData) {
       notes: p.notes || null,
       createdBy: me.name,
       lines: {
-        create: p.lines.map((l) => {
+        create: p.lines.map((l, idx) => {
           const t = l.productTypeId ? typeById.get(l.productTypeId) : undefined;
           const steps = t ? parseSteps(t.tasks) : [];
           return {
@@ -93,7 +125,13 @@ export async function createOrder(fd: FormData) {
             rush: !!l.rush,
             customizations: JSON.stringify((l.customizations ?? []).map((c) => c.trim()).filter(Boolean)),
             notes: l.notes || null,
-            measurements: JSON.stringify(Object.fromEntries(Object.entries(l.measurements ?? {}).filter(([, v]) => v.trim()))),
+            measurements: JSON.stringify(cleaned[idx]),
+            unit: l.unit ?? "in",
+            fit: l.fit && l.fit in FITS ? l.fit : null,
+            bodyNotes: l.bodyNotes?.trim() || null,
+            trialDate: l.trialDate ? dayDate(l.trialDate) : null,
+            measuredBy: Object.keys(cleaned[idx] ?? {}).length ? me.name : null,
+            measuredOn: Object.keys(cleaned[idx] ?? {}).length ? new Date() : null,
             tasks: { create: steps.map((s, i) => ({ name: s.name, seq: i + 1, rate: s.rate })) },
           };
         }),
@@ -101,6 +139,8 @@ export async function createOrder(fd: FormData) {
       logs: { create: { who: me.name, action: "Order created" } },
     },
   });
+
+  for (const [i, l] of p.lines.entries()) await rememberProfile(client.id, cleaned[i] ?? {}, l.unit ?? "in");
 
   // garments that need material to be arranged get a sourcing to-do
   const made = await db.orderLine.findMany({ where: { orderId: order.id, sourcingRequired: true }, select: { id: true, name: true, deliveryDate: true } });
@@ -154,8 +194,15 @@ export async function updateLine(fd: FormData) {
   if (!l) redirect("/staff/orders");
   const num = (k: string, max: number) => Math.min(max, Math.max(0, Math.round(Number(fd.get(k)) || 0)));
   const date = text(fd, "deliveryDate", 10);
-  const m: Record<string, string> = {};
-  for (const [k, v] of fd.entries()) if (k.startsWith("m_") && String(v).trim()) m[k.slice(2).slice(0, 60)] = String(v).trim().slice(0, 40);
+  const raw: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (k.startsWith("m_") && String(v).trim()) raw[k.slice(2).slice(0, 60)] = String(v).trim().slice(0, 40);
+  const unit = text(fd, "unit", 2) === "cm" ? "cm" : "in";
+  const m = cleanMeasures(raw, unit);
+  if (!m) redirect(`/staff/orders/${l.orderId}?error=measure`);
+  const fit = text(fd, "fit", 10);
+  const trial = text(fd, "trialDate", 10);
+  const changed = JSON.stringify(m) !== l.measurements || unit !== l.unit;
+  const order = await db.staffOrder.findUnique({ where: { id: l.orderId }, select: { clientId: true } });
   await db.orderLine.update({
     where: { id: l.id },
     data: {
@@ -165,8 +212,14 @@ export async function updateLine(fd: FormData) {
       price: num("price", 10_000_000),
       deliveryDate: isoDate.safeParse(date).success ? dayDate(date) : l.deliveryDate,
       measurements: JSON.stringify(m),
+      unit,
+      fit: fit in FITS ? fit : null,
+      bodyNotes: text(fd, "bodyNotes", 300) || null,
+      trialDate: isoDate.safeParse(trial).success ? dayDate(trial) : null,
+      ...(changed ? { measuredBy: me.name, measuredOn: new Date() } : {}),
     },
   });
+  if (changed && order) await rememberProfile(order.clientId, m, unit);
   await log(l.orderId, me.name, `${l.name}: details updated`);
   redirect(`/staff/orders/${l.orderId}`);
 }

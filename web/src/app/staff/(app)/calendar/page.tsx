@@ -15,7 +15,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   const lead = first.getUTCDay();
   const shift = (n: number) => { const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
-  const [lines, appts] = await Promise.all([
+  const [trials, lines, appts] = await Promise.all([
+    db.orderLine.findMany({ where: { status: { in: ACTIVE_LINE }, trialDate: { gte: first, lt: new Date(Date.UTC(y, mo, 1)) } }, include: { order: { include: { client: true } } } }),
     db.orderLine.findMany({ where: { status: { in: ACTIVE_LINE }, deliveryDate: { gte: first, lt: new Date(Date.UTC(y, mo, 1)) } }, include: { order: { include: { client: true } } }, orderBy: { createdAt: "asc" } }),
     db.appointment.findMany({ where: { at: { gte: new Date(`${m}-01T00:00:00+05:30`), lt: new Date(`${shift(1)}-01T00:00:00+05:30`) } }, orderBy: { at: "asc" } }),
   ]);
@@ -29,18 +30,20 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         <h1 className="text-2xl font-bold text-brand-dark">{first.toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}</h1>
         <div className="flex gap-2"><Link href={`/staff/calendar?m=${shift(-1)}`} className="btn-outline !py-1.5 !text-[11px]">← Prev</Link><Link href="/staff/calendar" className="btn-outline !py-1.5 !text-[11px]">Today</Link><Link href={`/staff/calendar?m=${shift(1)}`} className="btn-outline !py-1.5 !text-[11px]">Next →</Link></div>
       </div>
-      <p className="text-xs text-faint"><span className="mr-3 inline-block h-2.5 w-2.5 rounded-sm bg-violet-300" /> Appointments <span className="mx-3 inline-block h-2.5 w-2.5 rounded-sm bg-teal-300" /> Deliveries</p>
+      <p className="text-xs text-faint"><span className="mr-3 inline-block h-2.5 w-2.5 rounded-sm bg-violet-300" /> Appointments <span className="mx-3 inline-block h-2.5 w-2.5 rounded-sm bg-amber-300" /> Trials / fittings <span className="mx-3 inline-block h-2.5 w-2.5 rounded-sm bg-teal-300" /> Deliveries</p>
       <div className="overflow-x-auto"><div className="grid min-w-[640px] grid-cols-7 gap-px rounded-lg border border-line bg-line text-xs">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-soft p-2 text-center font-bold text-faint">{d}</div>)}
         {Array.from({ length: lead }).map((_, i) => <div key={`e${i}`} className="bg-white" />)}
         {Array.from({ length: days }, (_, i) => i + 1).map((n) => {
           const key = byDay(n);
           const dl = lines.filter((l) => l.deliveryDate?.toISOString().slice(0, 10) === key);
+          const tr = trials.filter((l) => l.trialDate?.toISOString().slice(0, 10) === key);
           const ap = appts.filter((a) => tz(a.at) === key);
           return (
             <div key={n} className={`min-h-[84px] bg-white p-1.5 ${key === today ? "ring-2 ring-inset ring-brand" : ""}`}>
               <p className="mb-1 font-bold text-muted">{n}</p>
               {ap.map((a) => <p key={a.id} className="mb-0.5 truncate rounded bg-violet-100 px-1 text-violet-800" title={a.note ?? ""}>{a.at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} {a.clientName}</p>)}
+              {tr.map((l) => <Link key={l.id} href={`/staff/orders/${l.orderId}`} className="mb-0.5 block truncate rounded bg-amber-100 px-1 text-amber-800">Trial #{l.order.number} {l.order.client.name}</Link>)}
               {dl.map((l) => <Link key={l.id} href={`/staff/orders/${l.orderId}`} className="mb-0.5 block truncate rounded bg-teal-100 px-1 text-teal-800">#{l.order.number} {l.name}</Link>)}
             </div>
           );
