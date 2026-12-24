@@ -8,7 +8,14 @@ import type { NextRequest } from "next/server";
  */
 export function proxy(req: NextRequest) {
   const host = (req.headers.get("host") ?? "").toLowerCase();
-  const isMgmt = host.startsWith("management.");
+  // Next re-fetches the page after a form submit (server action redirect) from its own address, so the
+  // Host header can be lost; that internal request still carries the browser's Origin / Referer.
+  let from = "";
+  try {
+    from = new URL(req.headers.get("origin") || req.headers.get("referer") || "").host.toLowerCase();
+  } catch {}
+  const internalStaff = req.headers.has("x-action-redirect") && from.startsWith("management.");
+  const isMgmt = host.startsWith("management.") || internalStaff;
   const path = req.nextUrl.pathname;
   const onStaff = path === "/staff" || path.startsWith("/staff/");
 

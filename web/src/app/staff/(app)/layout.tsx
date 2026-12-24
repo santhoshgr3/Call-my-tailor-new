@@ -16,7 +16,21 @@ export default async function StaffAppLayout({ children }: { children: React.Rea
           can.orders(r) && { href: "/staff/orders/new", label: "+ New order" },
           { href: "/staff/tasks", label: "Tasks" },
           can.orders(r) && { href: "/staff/calendar", label: "Calendar" },
+          can.availability(r) && { href: "/staff/availability", label: "Check availability" },
           can.incoming(r) && { href: "/staff/incoming", label: "From website" },
+          can.sourcing(r) && { href: "/staff/sourcing", label: "Sourcing" },
+        ],
+      },
+      {
+        title: "Design",
+        items: [can.design(r) && { href: "/staff/design", label: "Design board" }, can.design(r) && { href: "/staff/gallery", label: "Gallery" }],
+      },
+      {
+        title: "Stock",
+        items: [
+          can.inventory(r) && { href: "/staff/inventory", label: "Inventory" },
+          can.purchases(r) && { href: "/staff/purchases", label: "Purchases" },
+          can.purchases(r) && { href: "/staff/vendors", label: "Vendors" },
         ],
       },
       {
@@ -25,6 +39,7 @@ export default async function StaffAppLayout({ children }: { children: React.Rea
           can.clients(r) && { href: "/staff/clients", label: "Clients" },
           can.billing(r) && { href: "/staff/billing", label: "Billing" },
           can.expenses(r) && { href: "/staff/expenses", label: "Expenses" },
+          can.reports(r) && { href: "/staff/reports", label: "Reports" },
         ],
       },
       {
@@ -32,6 +47,7 @@ export default async function StaffAppLayout({ children }: { children: React.Rea
         items: [
           can.employees(r) && { href: "/staff/employees", label: "Employees" },
           { href: "/staff/attendance", label: "Attendance" },
+          can.payroll(r) && { href: "/staff/payroll", label: "Payroll" },
           can.settings(r) && { href: "/staff/settings", label: "Settings" },
         ],
       },

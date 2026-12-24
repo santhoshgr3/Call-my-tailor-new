@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { addStaff, updateStaff } from "@/lib/staff/actions";
 import { USER_TYPES } from "@/lib/staff/shared";
@@ -34,7 +35,7 @@ export async function TeamManager({ back, selfId, error, saved }: { back: "staff
           <form action={updateStaff} className="grid gap-3 sm:grid-cols-3" key={`${s.role}-${s.isActive}-${s.workRoleId}`}>
             <input type="hidden" name="id" value={s.id} />
             <input type="hidden" name="back" value={back} />
-            <p className="sm:col-span-3"><span className="text-sm text-faint">Username: {s.username}{s.id === selfId ? " — you" : ""}</span></p>
+            <p className="sm:col-span-3"><span className="text-sm text-faint">Username: {s.username}{s.id === selfId ? " — you" : ""}</span>{back === "staff" && <Link href={`/staff/employees/${s.id}`} className="ml-3 text-sm font-semibold text-brand">Details &amp; pay →</Link>}</p>
             <Field label="Name"><input name="name" defaultValue={s.name} required className={inputCls} /></Field>
             <Field label="Mobile"><input name="phone" type="tel" defaultValue={s.phone ?? ""} className={inputCls} /></Field>
             <Field label="Access"><select name="role" defaultValue={s.role} className={inputCls}>{types}</select></Field>

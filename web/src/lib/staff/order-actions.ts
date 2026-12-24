@@ -102,6 +102,14 @@ export async function createOrder(fd: FormData) {
     },
   });
 
+  // garments that need material to be arranged get a sourcing to-do
+  const made = await db.orderLine.findMany({ where: { orderId: order.id, sourcingRequired: true }, select: { id: true, name: true, deliveryDate: true } });
+  if (made.length) {
+    await db.sourcingItem.createMany({
+      data: made.map((l) => ({ lineId: l.id, material: `Material for ${l.name}`, dueOn: l.deliveryDate ? new Date(l.deliveryDate.getTime() - 3 * 864e5) : null })),
+    });
+  }
+
   if (p.advance && p.advance > 0) {
     await db.payment.create({
       data: {
@@ -187,7 +195,7 @@ export async function assignTask(fd: FormData) {
   const who = staffId ? await db.staff.findFirst({ where: { id: staffId, isActive: true }, select: { id: true, name: true } }) : null;
   await db.staffTask.update({
     where: { id: task.id },
-    data: { assignedToId: who?.id ?? null, status: who ? (task.status === "in_progress" ? "in_progress" : "assigned") : "pending" },
+    data: { assignedToId: who?.id ?? null, vendorId: null, dueOn: null, status: who ? (task.status === "in_progress" ? "in_progress" : "assigned") : "pending" },
   });
   await log(task.line.orderId, me.name, `${task.line.name} · ${task.name}: ${who ? `assigned to ${who.name}` : "unassigned"}`);
   redirect(text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : "/staff/tasks");
@@ -270,4 +278,44 @@ export async function addFromWebsite(fd: FormData) {
   });
   if (paid > 0) await db.payment.create({ data: { orderId: order.id, amount: paid, mode: "upi", note: "Paid on website", createdBy: me.name } });
   redirect(`/staff/orders/${order.id}`);
+}
+
+
+/** Give a work step to an outside vendor (outsourcing) with a return date. */
+export async function outsourceTask(fd: FormData) {
+  const me = await requireStaff(can.assign);
+  const task = await db.staffTask.findUnique({ where: { id: text(fd, "taskId", 40) }, include: { line: true } });
+  const back = text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : "/staff/tasks";
+  if (!task || task.status === "done") redirect(back);
+  const vendor = await db.vendor.findFirst({ where: { id: text(fd, "vendorId", 40), isActive: true } });
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(text(fd, "dueOn", 10)) ? dayDate(text(fd, "dueOn", 10)) : null;
+  await db.staffTask.update({
+    where: { id: task.id },
+    data: vendor ? { vendorId: vendor.id, dueOn: due, assignedToId: null, status: "assigned" } : { vendorId: null, dueOn: null, status: "pending" },
+  });
+  await log(task.line.orderId, me.name, `${task.line.name} · ${task.name}: ${vendor ? `outsourced to ${vendor.name}` : "outsourcing cancelled"}`);
+  redirect(back);
+}
+
+/** Add a material to buy for a garment, or update a sourcing row's status. */
+export async function addSourcing(fd: FormData) {
+  await requireStaff(can.sourcing);
+  const lineId = text(fd, "lineId", 40);
+  const material = text(fd, "material", 200);
+  const back = text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : "/staff/sourcing";
+  const line = await db.orderLine.findUnique({ where: { id: lineId }, select: { id: true } });
+  if (!line || !material) redirect(back);
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(text(fd, "dueOn", 10)) ? dayDate(text(fd, "dueOn", 10)) : null;
+  const v = text(fd, "vendorId", 40);
+  await db.sourcingItem.create({ data: { lineId, material, dueOn: due, vendorId: v ? (await db.vendor.findUnique({ where: { id: v }, select: { id: true } }))?.id ?? null : null } });
+  await db.orderLine.update({ where: { id: lineId }, data: { sourcingRequired: true } });
+  redirect(back);
+}
+
+export async function setSourcing(fd: FormData) {
+  await requireStaff(can.sourcing);
+  const st = text(fd, "status", 10);
+  if (["needed", "ordered", "received"].includes(st)) await db.sourcingItem.updateMany({ where: { id: text(fd, "id", 40) }, data: { status: st } });
+  const back = text(fd, "back", 80);
+  redirect(back.startsWith("/staff/") ? back : "/staff/sourcing");
 }

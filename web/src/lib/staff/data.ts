@@ -10,6 +10,7 @@ export type Shop = {
   gst: string;
   terms: string;
   tasks: string[];
+  capacity: number;
 };
 
 /** Shop details used on invoices, plus the master list of work steps. Stored in the Setting table. */
@@ -26,6 +27,7 @@ export async function getShop(): Promise<Shop> {
     phone: v.phone || "",
     gst: v.gst || "",
     terms: v.terms ?? "Order confirmation is processed only after advance payment.",
+    capacity: Number.isFinite(v.capacity) && Number(v.capacity) > 0 ? Math.round(Number(v.capacity)) : 10,
     tasks: Array.isArray(v.tasks) && v.tasks.length ? v.tasks.map(String) : DEFAULT_TASKS,
   };
 }

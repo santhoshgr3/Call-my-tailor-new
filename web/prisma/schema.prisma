@@ -438,21 +438,30 @@ model GalleryItem {
 // A boutique management system, separate from website customers and admins.
 
 model Staff {
-  id           String       @id @default(cuid())
+  id           String         @id @default(cuid())
   name         String
-  username     String       @unique
+  username     String         @unique
   phone        String?
   passwordHash String
-  role         String       @default("employee") // manager | frontdesk | employee  (access level)
+  role         String         @default("employee") // manager | frontdesk | employee  (access level)
   workRoleId   String?
-  workRole     WorkRole?    @relation(fields: [workRoleId], references: [id], onDelete: SetNull)
-  isActive     Boolean      @default(true)
-  failedLogins Int          @default(0)
+  workRole     WorkRole?      @relation(fields: [workRoleId], references: [id], onDelete: SetNull)
+  isActive     Boolean        @default(true)
+  failedLogins Int            @default(0)
   lockedUntil  DateTime?
+  dob          String?
+  gender       String?
+  bloodGroup   String?
+  address      String?
+  emergency    String?
+  salaryBasis  String         @default("monthly") // monthly | weekly | piece | none
+  salaryAmount Int            @default(0)
   tasks        StaffTask[]
   attendance   Attendance[]
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  payslips     Payslip[]
+  requests     LeaveRequest[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
 }
 
 /// What an employee does (Cutting, Tailoring ...). `tasks` = JSON array of task names they can perform.
@@ -512,27 +521,29 @@ model StaffOrder {
 }
 
 model OrderLine {
-  id               String       @id @default(cuid())
+  id               String         @id @default(cuid())
   orderId          String
-  order            StaffOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order            StaffOrder     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productTypeId    String?
-  productType      ProductType? @relation(fields: [productTypeId], references: [id], onDelete: SetNull)
+  productType      ProductType?   @relation(fields: [productTypeId], references: [id], onDelete: SetNull)
   name             String
   description      String?
-  qty              Int          @default(1)
-  price            Int          @default(0) // per piece
+  qty              Int            @default(1)
+  price            Int            @default(0) // per piece
   deliveryDate     DateTime?
-  status           String       @default("new") // new | current | ready | out | delivered | cancelled
-  hold             Boolean      @default(false)
-  rush             Boolean      @default(false)
-  isAlteration     Boolean      @default(false)
-  hasReference     Boolean      @default(false)
-  sourcingRequired Boolean      @default(false)
-  customizations   String       @default("[]")
+  status           String         @default("new") // new | current | ready | out | delivered | cancelled
+  hold             Boolean        @default(false)
+  rush             Boolean        @default(false)
+  isAlteration     Boolean        @default(false)
+  hasReference     Boolean        @default(false)
+  sourcingRequired Boolean        @default(false)
+  sourcing         SourcingItem[]
+  images           StaffImage[]
+  customizations   String         @default("[]")
   notes            String?
-  measurements     String       @default("{}")
+  measurements     String         @default("{}")
   tasks            StaffTask[]
-  createdAt        DateTime     @default(now())
+  createdAt        DateTime       @default(now())
 
   @@index([orderId])
   @@index([status])
@@ -551,6 +562,9 @@ model StaffTask {
   status       String    @default("pending") // pending | assigned | in_progress | done
   startedAt    DateTime?
   doneAt       DateTime?
+  vendorId     String? // outsourced to an outside vendor instead of an employee
+  vendor       Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  dueOn        DateTime? // outsourcing return date
 
   @@index([lineId])
   @@index([assignedToId, status])
@@ -600,6 +614,7 @@ model Attendance {
   day      String // yyyy-mm-dd (India)
   checkIn  DateTime?
   checkOut DateTime?
+  otHours  Float     @default(0)
   status   String    @default("present") // present | leave
 
   @@unique([staffId, day])
@@ -616,4 +631,156 @@ model Expense {
   createdAt DateTime @default(now())
 
   @@index([day])
+}
+
+// ---- Staff app: design board, sourcing, inventory, purchases, payroll, requests ----
+
+/// Photos: reference images on an order line (lineId set) or Design Board pins (lineId null).
+model StaffImage {
+  id        String     @id @default(cuid())
+  lineId    String?
+  line      OrderLine? @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  title     String?
+  caption   String?
+  filename  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdBy String
+  createdAt DateTime   @default(now())
+
+  @@index([lineId])
+}
+
+model Vendor {
+  id        String          @id @default(cuid())
+  name      String
+  phone     String?
+  address   String?
+  gst       String?
+  notes     String?
+  isActive  Boolean         @default(true)
+  tasks     StaffTask[]
+  orders    PurchaseOrder[]
+  sourcing  SourcingItem[]
+  createdAt DateTime        @default(now())
+}
+
+/// Material that has to be bought/arranged for a garment.
+model SourcingItem {
+  id        String    @id @default(cuid())
+  lineId    String
+  line      OrderLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  material  String
+  vendorId  String?
+  vendor    Vendor?   @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  dueOn     DateTime?
+  status    String    @default("needed") // needed | ordered | received
+  notes     String?
+  createdAt DateTime  @default(now())
+
+  @@index([lineId])
+  @@index([status])
+}
+
+model InventoryItem {
+  id        String         @id @default(cuid())
+  name      String
+  group     String         @default("General")
+  unit      String         @default("pcs")
+  barcode   String?        @unique
+  stock     Float          @default(0)
+  minStock  Float          @default(0)
+  moves     StockMove[]
+  purchases PurchaseItem[]
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+}
+
+model StockMove {
+  id        String        @id @default(cuid())
+  itemId    String
+  item      InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  qty       Float // + in, - out
+  reason    String // purchase | used | adjust
+  note      String?
+  createdBy String
+  createdAt DateTime      @default(now())
+
+  @@index([itemId])
+}
+
+model PurchaseOrder {
+  id        String         @id @default(cuid())
+  number    Int            @unique @default(autoincrement())
+  vendorId  String
+  vendor    Vendor         @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  status    String         @default("ordered") // ordered | received | cancelled
+  expected  DateTime?
+  notes     String?
+  items     PurchaseItem[]
+  payments  PoPayment[]
+  createdBy String
+  createdAt DateTime       @default(now())
+}
+
+model PurchaseItem {
+  id       String         @id @default(cuid())
+  poId     String
+  po       PurchaseOrder  @relation(fields: [poId], references: [id], onDelete: Cascade)
+  itemId   String?
+  item     InventoryItem? @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  name     String
+  qty      Float
+  unitCost Int            @default(0)
+
+  @@index([poId])
+}
+
+model PoPayment {
+  id        String        @id @default(cuid())
+  poId      String
+  po        PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  amount    Int
+  mode      String        @default("cash")
+  createdBy String
+  createdAt DateTime      @default(now())
+
+  @@index([poId])
+}
+
+model Payslip {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  period    String // yyyy-mm (month) or yyyy-mm-dd (week start)
+  basis     String
+  days      Int      @default(0)
+  base      Int      @default(0)
+  pieces    Int      @default(0)
+  bonus     Int      @default(0)
+  deduction Int      @default(0)
+  net       Int      @default(0)
+  note      String?
+  status    String   @default("draft") // draft | paid
+  paidOn    String?
+  createdBy String
+  createdAt DateTime @default(now())
+
+  @@unique([staffId, period])
+}
+
+/// Leave or overtime asked for by an employee, approved by an admin.
+model LeaveRequest {
+  id        String   @id @default(cuid())
+  staffId   String
+  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  kind      String // leave | ot
+  day       String
+  hours     Float    @default(0)
+  reason    String?
+  status    String   @default("pending") // pending | approved | rejected
+  createdAt DateTime @default(now())
+
+  @@index([status])
 }

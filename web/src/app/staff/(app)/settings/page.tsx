@@ -69,6 +69,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Field label="Legal name"><input name="legalName" defaultValue={shop.legalName} className={inputCls} /></Field>
           <Field label="Phone"><input name="phone" defaultValue={shop.phone} className={inputCls} /></Field>
           <Field label="GST number"><input name="gst" defaultValue={shop.gst} className={inputCls} /></Field>
+          <Field label="Pieces the shop can finish per day" hint="Used by Check availability"><input name="capacity" type="number" min={1} defaultValue={shop.capacity} className={inputCls} /></Field>
           <Field label="Address" className="sm:col-span-2"><input name="address" defaultValue={shop.address} className={inputCls} /></Field>
           <Field label="Terms & conditions" className="sm:col-span-2"><textarea name="terms" rows={3} defaultValue={shop.terms} className={inputCls} /></Field>
           <div><SubmitButton>Save</SubmitButton></div>

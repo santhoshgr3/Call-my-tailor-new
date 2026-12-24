@@ -20,6 +20,7 @@ export async function saveShopDetails(fd: FormData) {
     phone: text(fd, "phone", 30),
     gst: text(fd, "gst", 30),
     terms: text(fd, "terms", 1000),
+    capacity: Math.min(500, Math.max(1, Math.round(Number(text(fd, "capacity", 5))) || cur.capacity)),
   });
   back();
 }

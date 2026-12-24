@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
-import { addPayment, assignTask, setLine, taskAction, updateLine } from "@/lib/staff/order-actions";
+import { addPayment, addSourcing, assignTask, outsourceTask, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
+import { deleteImage } from "@/lib/staff/ops-actions";
+import { ImageUpload } from "@/components/staff/ImageUpload";
 import { balances } from "@/lib/staff/data";
 import { rupees, isoDay, showDay, showTime, daysLeft } from "@/lib/staff/format";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
@@ -25,12 +27,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     where: { id },
     include: {
       client: true,
-      lines: { orderBy: { createdAt: "asc" }, include: { productType: { select: { measurements: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } } },
+      lines: { orderBy: { createdAt: "asc" }, include: { productType: { select: { measurements: true } }, images: { select: { id: true }, orderBy: { createdAt: "asc" } }, sourcing: { orderBy: { createdAt: "asc" }, include: { vendor: { select: { name: true } } } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } }, vendor: { select: { name: true } } } } } },
       payments: { orderBy: { createdAt: "desc" } },
       logs: { orderBy: { createdAt: "desc" }, take: 60 },
     },
   });
   if (!o) notFound();
+  const vendors = await db.vendor.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const staff = await db.staff.findMany({ where: { isActive: true }, select: { id: true, name: true, workRole: { select: { name: true, tasks: true } } }, orderBy: { name: "asc" } });
   const b = (await balances([o.id])).get(o.id) ?? { total: 0, paid: 0, due: 0 };
   const back = `/staff/orders/${o.id}`;
@@ -110,7 +113,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                           <td className="py-2 pr-2 font-semibold">{t.seq}. {t.name}</td>
                           <td className="pr-2"><Pill tone={TASK_TONE[t.status]}>{TASK_LABEL[t.status]}</Pill></td>
                           <td className="pr-2">
-                            {t.status === "done" ? <span className="text-muted">{t.assignedTo?.name}</span> : (
+                            {t.status === "done" ? <span className="text-muted">{t.assignedTo?.name ?? t.vendor?.name}</span> : (<>
+                              {t.vendor && <p className="mb-1 text-xs font-semibold text-violet-700">Outsourced to {t.vendor.name}{t.dueOn ? ` · back by ${showDay(t.dueOn)}` : ""}</p>}
                               <form action={assignTask} className="flex gap-1">
                                 <input type="hidden" name="taskId" value={t.id} />
                                 <input type="hidden" name="back" value={back} />
@@ -120,7 +124,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                                 </select>
                                 <button className="btn-outline !px-2 !py-1 !text-[11px]">Set</button>
                               </form>
-                            )}
+                              {vendors.length > 0 && (
+                                <form action={outsourceTask} className="mt-1 flex gap-1">
+                                  <input type="hidden" name="taskId" value={t.id} />
+                                  <input type="hidden" name="back" value={back} />
+                                  <select name="vendorId" defaultValue={t.vendorId ?? ""} className="rounded border border-line px-1.5 py-1 text-xs"><option value="">Outsource to…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+                                  <input type="date" name="dueOn" defaultValue={isoDay(t.dueOn)} className="rounded border border-line px-1.5 py-1 text-xs" aria-label="Back by" />
+                                  <button className="btn-outline !px-2 !py-1 !text-[11px]">Go</button>
+                                </form>
+                              )}
+                            </>)}
                           </td>
                           <td className="text-right">
                             <form action={taskAction} className="inline-flex gap-1">
@@ -156,6 +169,37 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {["ready", "out"].includes(l.status) && <Act lineId={l.id} act="delivered" label="Delivered" tone="btn-brand" />}
               {l.status !== "cancelled" && l.status !== "delivered" && <Act lineId={l.id} act="cancelled" label="Cancel" />}
               {["cancelled", "delivered"].includes(l.status) && <Act lineId={l.id} act="current" label="Reopen" />}
+            </div>
+
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="mb-1 text-xs font-bold uppercase text-faint">Reference photos</p>
+              <div className="flex flex-wrap gap-2">
+                {l.images.map((im) => (
+                  <div key={im.id} className="relative">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <a href={`/staff/img/${im.id}`} target="_blank" rel="noreferrer"><img src={`/staff/img/${im.id}`} alt="Reference" className="h-20 w-20 rounded-lg border border-line object-cover" /></a>
+                    <form action={deleteImage} className="absolute right-0.5 top-0.5"><input type="hidden" name="id" value={im.id} /><input type="hidden" name="back" value={back} /><button aria-label="Delete photo" className="rounded-full bg-white/90 px-1.5 text-xs font-bold text-brand">×</button></form>
+                  </div>
+                ))}
+                <ImageUpload lineId={l.id} />
+              </div>
+            </div>
+
+            <div className="mt-3 border-t border-line pt-3">
+              <p className="mb-1 text-xs font-bold uppercase text-faint">Material to arrange (sourcing)</p>
+              <ul className="space-y-1 text-sm">
+                {l.sourcing.map((m) => (
+                  <li key={m.id} className="flex flex-wrap items-center gap-2"><span>{m.material}{m.vendor ? ` · ${m.vendor.name}` : ""}{m.dueOn ? ` · by ${showDay(m.dueOn)}` : ""}</span><Pill tone={m.status === "received" ? "bg-green-100 text-green-700" : m.status === "ordered" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700"}>{m.status}</Pill>
+                    <form action={setSourcing} className="flex gap-1"><input type="hidden" name="id" value={m.id} /><input type="hidden" name="back" value={back} />{["ordered", "received"].filter((x) => x !== m.status).map((x) => <button key={x} name="status" value={x} className="text-xs font-semibold text-brand">Mark {x}</button>)}</form></li>
+                ))}
+              </ul>
+              <form action={addSourcing} className="mt-1 flex flex-wrap gap-1">
+                <input type="hidden" name="lineId" value={l.id} /><input type="hidden" name="back" value={back} />
+                <input name="material" placeholder="e.g. 3 m navy wool" className="rounded border border-line px-2 py-1 text-xs" />
+                <select name="vendorId" className="rounded border border-line px-1.5 py-1 text-xs"><option value="">Vendor</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+                <input type="date" name="dueOn" className="rounded border border-line px-1.5 py-1 text-xs" aria-label="Needed by" />
+                <button className="btn-outline !px-2 !py-1 !text-[11px]">Add</button>
+              </form>
             </div>
 
             <details className="mt-3">

@@ -15,7 +15,9 @@ export default async function Dashboard() {
   const monthStart = dayDate(todayIST().slice(0, 7) + "-01");
   const open = { status: { in: ACTIVE_LINE } };
 
-  const [totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday] = await Promise.all([
+  const [sourceDue, outDue, totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday] = await Promise.all([
+    db.sourcingItem.findMany({ where: { status: { not: "received" }, dueOn: { lte: in5 } }, orderBy: { dueOn: "asc" }, take: 6, include: { line: { select: { orderId: true, order: { select: { number: true } } } } } }),
+    db.staffTask.findMany({ where: { vendorId: { not: null }, status: { not: "done" } }, orderBy: { dueOn: { sort: "asc", nulls: "last" } }, take: 6, include: { vendor: { select: { name: true } }, line: { select: { name: true, orderId: true, order: { select: { number: true } } } } } }),
     db.orderLine.count({ where: { status: { not: "cancelled" } } }),
     db.orderLine.count({ where: { status: { not: "cancelled" }, createdAt: { gte: monthStart } } }),
     db.orderLine.count({ where: open }),
@@ -69,6 +71,16 @@ export default async function Dashboard() {
           <Link href="/staff/orders?view=delayed"><Tile label="Overdue orders" value={overdue} tone="!border-red-200 !bg-red-50" /></Link>
           <Link href="/staff/orders?view=today"><Tile label="Due today" value={dueToday} tone="!border-orange-200 !bg-orange-50" /></Link>
           <Link href="/staff/orders?view=soon"><Tile label="Due in next 5 days" value={dueSoon} tone="!border-amber-200 !bg-amber-50" /></Link>
+          <div className="rounded-xl border border-line bg-white p-3">
+            <p className="mb-1 flex justify-between text-xs font-bold text-faint"><span>Sourcing due soon</span><Link href="/staff/sourcing" className="text-brand">All</Link></p>
+            {!sourceDue.length && <p className="text-xs text-faint">Nothing due.</p>}
+            {sourceDue.map((m) => <Link key={m.id} href={`/staff/orders/${m.line.orderId}`} className="block truncate py-0.5 text-xs hover:text-brand">#{m.line.order.number} · {m.material} · {showDay(m.dueOn)}</Link>)}
+          </div>
+          <div className="rounded-xl border border-line bg-white p-3">
+            <p className="mb-1 text-xs font-bold text-faint">Outsourcing reminders</p>
+            {!outDue.length && <p className="text-xs text-faint">Nothing outside.</p>}
+            {outDue.map((t) => <Link key={t.id} href={`/staff/orders/${t.line.orderId}`} className="block truncate py-0.5 text-xs hover:text-brand">#{t.line.order.number} · {t.name} @ {t.vendor?.name} · {showDay(t.dueOn)}</Link>)}
+          </div>
         </div>
       </div>
     </div>

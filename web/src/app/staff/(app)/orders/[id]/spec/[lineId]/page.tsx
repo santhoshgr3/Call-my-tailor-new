@@ -11,7 +11,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
   const { id, lineId } = await params;
   const l = await db.orderLine.findFirst({
     where: { id: lineId, orderId: id, ...(can.orders(me.role) ? {} : { tasks: { some: { assignedToId: me.id } } }) },
-    include: { order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
+    include: { images: { select: { id: true } }, order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
   });
   if (!l) notFound();
   const meas = Object.entries(parseMap(l.measurements));
@@ -37,6 +37,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
         ) : <p className="text-muted">No measurements recorded.</p>}
         {parseList(l.customizations).length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Customizations</h2><ul className="list-disc pl-5">{parseList(l.customizations).map((c, i) => <li key={i}>{c}</li>)}</ul></>)}
         {l.notes && (<><h2 className="mb-1 mt-5 font-bold">Notes</h2><p className="whitespace-pre-line">{l.notes}</p></>)}
+        {l.images.length > 0 && (<><h2 className="mb-2 mt-5 font-bold">Reference images</h2><div className="flex flex-wrap gap-2">{l.images.map((im) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={im.id} src={`/staff/img/${im.id}`} alt="Reference" className="h-40 rounded border border-line object-cover" />)}</div></>)}
         {l.tasks.length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Steps</h2><ol className="list-decimal pl-5">{l.tasks.map((t) => <li key={t.id}>{t.name} — {t.assignedTo?.name ?? "unassigned"}{t.status === "done" ? " ✓" : ""}</li>)}</ol></>)}
       </div>
     </div>
