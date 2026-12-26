@@ -12,7 +12,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
   const { id, lineId } = await params;
   const l = await db.orderLine.findFirst({
     where: { id: lineId, orderId: id, ...(can.orders(me.role) ? {} : { tasks: { some: { assignedToId: me.id } } }) },
-    include: { images: { select: { id: true } }, order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
+    include: { images: { select: { id: true, title: true } }, order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
   });
   if (!l) notFound();
   const meas = Object.entries(parseMap(l.measurements));
@@ -54,8 +54,9 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
         {l.measuredBy && <p className="mt-1 text-xs text-muted">Taken by {l.measuredBy}{l.measuredOn ? ` on ${showDay(l.measuredOn)}` : ""}</p>}
         {l.bodyNotes && <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2"><b>Body notes:</b> {l.bodyNotes}</p>}
         {parseList(l.customizations).length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Customizations</h2><ul className="list-disc pl-5">{parseList(l.customizations).map((c, i) => <li key={i}>{c}</li>)}</ul></>)}
-        {l.notes && (<><h2 className="mb-1 mt-5 font-bold">Notes</h2><p className="whitespace-pre-line">{l.notes}</p></>)}
-        {l.images.length > 0 && (<><h2 className="mb-2 mt-5 font-bold">Reference images</h2><div className="flex flex-wrap gap-2">{l.images.map((im) => /* eslint-disable-next-line @next/next/no-img-element */ <img key={im.id} src={`/staff/img/${im.id}`} alt="Reference" className="h-40 rounded border border-line object-cover" />)}</div></>)}
+        {l.sampleGiven && <p className="mt-3 rounded border border-sky-300 bg-sky-50 p-2 font-semibold">Customer has given a sample garment: copy its fit.</p>}
+        {l.notes && (<><h2 className="mb-1 mt-5 font-bold">Special instructions</h2><p className="whitespace-pre-line">{l.notes}</p></>)}
+        {l.images.length > 0 && (<><h2 className="mb-2 mt-5 font-bold">Photos</h2><div className="flex flex-wrap gap-3">{l.images.map((im) => <figure key={im.id}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={`/staff/img/${im.id}`} alt={im.title || "Reference"} className="h-40 rounded border border-line object-cover" /><figcaption className="text-center text-xs text-muted">{im.title || "Reference"}</figcaption></figure>)}</div></>)}
         {l.tasks.length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Steps</h2><ol className="list-decimal pl-5">{l.tasks.map((t) => <li key={t.id}>{t.name} — {t.assignedTo?.name ?? "unassigned"}{t.status === "done" ? " ✓" : ""}</li>)}</ol></>)}
       </div>
     </div>

@@ -106,30 +106,96 @@ export const fromInches = (n: number, unit: string) => Math.round((unit === "cm"
 export const SOURCES = ["Shop / walk-in", "Phone call", "WhatsApp", "Instagram", "Facebook", "Google", "Website", "Home visit", "Reference"];
 export const PAY_MODES = { cash: "Cash", upi: "UPI", card: "Card", bank: "Bank transfer" } as const;
 
-export type TypeTemplate = { name: string; gender: "male" | "female" | "unisex"; measurements: string[]; tasks: string[] };
+export type StyleFeature = { name: string; options: string[] };
+export type TypeTemplate = { name: string; gender: "male" | "female" | "unisex"; measurements: string[]; tasks: string[]; styles?: StyleFeature[] };
+
+const f = (name: string, ...options: string[]): StyleFeature => ({ name, options });
+const SHOULDER = f("Shoulder type", "Regular", "Square", "Sloping");
+const STYLE_JACKET: StyleFeature[] = [
+  f("Lapel", "Notch", "Peak", "Shawl", "Mandarin"),
+  f("Buttons", "Single breasted 1", "Single breasted 2", "Single breasted 3", "Double breasted"),
+  f("Vents", "No vent", "Single vent", "Double vent"),
+  f("Coat pocket", "Flap", "Jetted", "Patch", "Slanted"),
+  f("Lining", "Full", "Half", "Unlined"),
+  SHOULDER,
+];
+const STYLE_TROUSER: StyleFeature[] = [
+  f("Pleats", "Flat front", "Single pleat", "Double pleat"),
+  f("Side pocket type", "Slanted", "Straight", "Cross"),
+  f("Back pockets", "None", "One", "Two"),
+  f("Leg shape", "Slim", "Straight", "Tapered", "Bootcut"),
+  f("Bottom", "Plain", "Cuffed", "Elastic"),
+  f("Waistband", "Belt loops", "Side adjusters", "Elastic"),
+];
+const STYLE_SHIRT: StyleFeature[] = [
+  f("Collar", "Regular", "Spread", "Mandarin", "Button-down"),
+  f("Cuff", "Single button", "Double button", "French"),
+  f("Pocket", "None", "One", "Two"),
+  f("Placket", "Plain", "Hidden", "Contrast"),
+  f("Back", "Plain", "Box pleat", "Side pleats"),
+  SHOULDER,
+];
+const STYLE_KURTA: StyleFeature[] = [
+  f("Neck", "Mandarin", "Round", "V neck", "Collar"),
+  f("Sleeve", "Full", "Half", "Three quarter"),
+  f("Placket", "Front", "Side", "Hidden"),
+  f("Side slit", "Yes", "No"),
+  f("Pocket", "None", "Side", "Front"),
+];
+const STYLE_BLOUSE: StyleFeature[] = [
+  f("Front neck", "Round", "U", "V", "Boat", "Square", "Sweetheart", "Collar"),
+  f("Back neck", "Round", "U", "V", "Deep U", "Keyhole", "Tie-up"),
+  f("Sleeve", "Sleeveless", "Cap", "Short", "Elbow", "Three quarter", "Full"),
+  f("Closure", "Front hooks", "Back hooks", "Back zip", "Side zip"),
+  f("Padding", "Padded", "Unpadded"),
+  f("Lining", "Yes", "No"),
+];
+const STYLE_SUIT: StyleFeature[] = [...STYLE_JACKET, ...STYLE_TROUSER.slice(0, 4)];
+const STYLE_LEHENGA: StyleFeature[] = [f("Skirt", "A-line", "Flared", "Panelled", "Can-can"), f("Waist closure", "Drawstring", "Zip", "Hooks"), f("Dupatta", "Yes", "No"), f("Lining", "Yes", "No")];
+const STYLE_SALWAR: StyleFeature[] = [...STYLE_KURTA.slice(0, 3), f("Bottom", "Salwar", "Churidar", "Palazzo", "Pant", "Patiala"), f("Dupatta", "Yes", "No")];
+const STYLE_GOWN: StyleFeature[] = [f("Neckline", "Round", "V", "Boat", "Sweetheart", "Off shoulder"), f("Sleeve", "Sleeveless", "Short", "Three quarter", "Full"), f("Back", "Zip", "Open", "Lace-up"), f("Silhouette", "A-line", "Fit and flare", "Straight", "Ball gown")];
+
+/** Style choices saved on a garment type. */
+export const parseStyles = (s: string | null | undefined): StyleFeature[] => {
+  try {
+    const v = JSON.parse(s || "[]");
+    return Array.isArray(v) ? v.filter((x) => x && x.name && Array.isArray(x.options)).map((x) => ({ name: String(x.name), options: x.options.map(String).filter(Boolean) })) : [];
+  } catch {
+    return [];
+  }
+};
+/** "Collar: Regular, Spread" lines (one feature per line) <-> features. */
+export const stylesToText = (st: StyleFeature[]) => st.map((x) => `${x.name}: ${x.options.join(", ")}`).join("\n");
+export const textToStyles = (t: string): StyleFeature[] =>
+  t.split("\n").map((ln) => {
+    const i = ln.indexOf(":");
+    if (i < 1) return null;
+    const options = [...new Set(ln.slice(i + 1).split(",").map((o) => o.trim().slice(0, 40)).filter(Boolean))].slice(0, 20);
+    return options.length ? { name: ln.slice(0, i).trim().slice(0, 40), options } : null;
+  }).filter((x): x is StyleFeature => !!x).slice(0, 20);
 const STD = ["Marking", "Cutting", "Stitching", "Finishing", "Trial", "Packing"];
 const QUICK = ["Marking", "Cutting", "Stitching", "Finishing", "Packing"];
 const UPPER = ["Neck", "Chest", "Stomach", "Waist", "Hip", "Shoulder", "Back width", "Sleeve length", "Bicep", "Wrist"];
 const LOWER = ["Trouser waist", "Seat", "Thigh", "Knee", "Bottom / cuff", "Inseam", "Outseam", "Crotch rise"];
 export const TEMPLATES: TypeTemplate[] = [
-  { name: "2 piece suit", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD },
-  { name: "3 piece suit", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD },
-  { name: "Tuxedo", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD },
-  { name: "Blazer / Casual suit", gender: "male", measurements: [...UPPER, "Jacket length"], tasks: STD },
-  { name: "Sherwani", gender: "male", measurements: [...UPPER, "Sherwani length", ...LOWER], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"] },
-  { name: "Achkan", gender: "male", measurements: [...UPPER, "Sherwani length", ...LOWER], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"] },
-  { name: "Bandhgala", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD },
-  { name: "Nehru jacket", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Shoulder", "Jacket length"], tasks: QUICK },
-  { name: "Indo-western", gender: "male", measurements: [...UPPER, "Front length", ...LOWER], tasks: STD },
-  { name: "Kurta / Pathani", gender: "male", measurements: [...UPPER, "Kurta length"], tasks: QUICK },
-  { name: "Kurta jacket set", gender: "male", measurements: [...UPPER, "Kurta length", "Jacket length", "Trouser waist", "Seat", "Bottom / cuff", "Outseam"], tasks: STD },
-  { name: "Shirt", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Hip", "Shoulder", "Back width", "Sleeve length", "Bicep", "Wrist", "Shirt length"], tasks: QUICK },
-  { name: "Pant / Trouser / Chino", gender: "male", measurements: LOWER.concat(["Trouser length"]), tasks: QUICK },
-  { name: "Waistcoat", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Shoulder", "Jacket length"], tasks: QUICK },
-  { name: "Blouse", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Shoulder", "Armhole", "Sleeve round", "Sleeve length", "Blouse length", "Front neck depth", "Back neck depth"], tasks: QUICK },
-  { name: "Salwar suit", gender: "female", measurements: ["Bust", "Waist", "Hip", "Shoulder", "Armhole", "Sleeve round", "Sleeve length", "Kurta length", "Salwar length", "Thigh", "Bottom / cuff"], tasks: QUICK },
-  { name: "Lehenga", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Hip", "Blouse length", "Lehenga length"], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"] },
-  { name: "Dress / Gown", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Hip", "Shoulder", "Armhole", "Dress length"], tasks: STD },
+  { name: "2 piece suit", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD, styles: STYLE_SUIT },
+  { name: "3 piece suit", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD, styles: STYLE_SUIT },
+  { name: "Tuxedo", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD, styles: STYLE_SUIT },
+  { name: "Blazer / Casual suit", gender: "male", measurements: [...UPPER, "Jacket length"], tasks: STD, styles: STYLE_SUIT },
+  { name: "Sherwani", gender: "male", measurements: [...UPPER, "Sherwani length", ...LOWER], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"], styles: STYLE_JACKET },
+  { name: "Achkan", gender: "male", measurements: [...UPPER, "Sherwani length", ...LOWER], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"], styles: STYLE_JACKET },
+  { name: "Bandhgala", gender: "male", measurements: [...UPPER, "Jacket length", ...LOWER], tasks: STD, styles: STYLE_JACKET },
+  { name: "Nehru jacket", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Shoulder", "Jacket length"], tasks: QUICK, styles: STYLE_JACKET },
+  { name: "Indo-western", gender: "male", measurements: [...UPPER, "Front length", ...LOWER], tasks: STD, styles: STYLE_JACKET },
+  { name: "Kurta / Pathani", gender: "male", measurements: [...UPPER, "Kurta length"], tasks: QUICK, styles: STYLE_KURTA },
+  { name: "Kurta jacket set", gender: "male", measurements: [...UPPER, "Kurta length", "Jacket length", "Trouser waist", "Seat", "Bottom / cuff", "Outseam"], tasks: STD, styles: STYLE_KURTA },
+  { name: "Shirt", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Hip", "Shoulder", "Back width", "Sleeve length", "Bicep", "Wrist", "Shirt length"], tasks: QUICK, styles: STYLE_SHIRT },
+  { name: "Pant / Trouser / Chino", gender: "male", measurements: LOWER.concat(["Trouser length"]), tasks: QUICK, styles: STYLE_TROUSER },
+  { name: "Waistcoat", gender: "male", measurements: ["Neck", "Chest", "Stomach", "Waist", "Shoulder", "Jacket length"], tasks: QUICK, styles: STYLE_JACKET },
+  { name: "Blouse", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Shoulder", "Armhole", "Sleeve round", "Sleeve length", "Blouse length", "Front neck depth", "Back neck depth"], tasks: QUICK, styles: STYLE_BLOUSE },
+  { name: "Salwar suit", gender: "female", measurements: ["Bust", "Waist", "Hip", "Shoulder", "Armhole", "Sleeve round", "Sleeve length", "Kurta length", "Salwar length", "Thigh", "Bottom / cuff"], tasks: QUICK, styles: STYLE_SALWAR },
+  { name: "Lehenga", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Hip", "Blouse length", "Lehenga length"], tasks: ["Marking", "Cutting", "Embroidery", "Stitching", "Finishing", "Trial", "Packing"], styles: STYLE_LEHENGA },
+  { name: "Dress / Gown", gender: "female", measurements: ["Bust", "Under bust", "Waist", "Hip", "Shoulder", "Armhole", "Dress length"], tasks: STD, styles: STYLE_GOWN },
 ];
 
 export const parseList = (s: string | null | undefined): string[] => {

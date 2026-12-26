@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, SOURCES, PAY_MODES, parseList } from "@/lib/staff/shared";
+import { can, SOURCES, PAY_MODES, parseList, parseStyles } from "@/lib/staff/shared";
 import { createOrder } from "@/lib/staff/order-actions";
 import { OrderForm } from "@/components/staff/OrderForm";
 import { Notice } from "@/components/staff/ui";
@@ -20,7 +20,7 @@ export default async function NewOrder({ searchParams }: { searchParams: Promise
       )}
       <OrderForm
         action={createOrder}
-        types={types.map((t) => ({ id: t.id, name: t.name, gender: t.gender, price: t.price, measurements: parseList(t.measurements) }))}
+        types={types.map((t) => ({ id: t.id, name: t.name, gender: t.gender, price: t.price, measurements: parseList(t.measurements), styles: parseStyles(t.styles) }))}
         sources={SOURCES}
         modes={Object.entries(PAY_MODES)}
       />

@@ -52,9 +52,10 @@ export const lineTotal = (l: LineLike) => (l.status === "cancelled" ? 0 : l.pric
 /** total billed / received / balance for every order, keyed by order id. */
 export async function balances(orderIds?: string[]) {
   const where = orderIds ? { orderId: { in: orderIds } } : {};
-  const [lines, pays] = await Promise.all([
+  const [lines, pays, orders] = await Promise.all([
     db.orderLine.findMany({ where, select: { orderId: true, price: true, qty: true, status: true } }),
     db.payment.groupBy({ by: ["orderId"], where, _sum: { amount: true } }),
+    db.staffOrder.findMany({ where: orderIds ? { id: { in: orderIds }, discount: { gt: 0 } } : { discount: { gt: 0 } }, select: { id: true, discount: true } }),
   ]);
   const m = new Map<string, { total: number; paid: number; due: number }>();
   for (const l of lines) {
@@ -66,6 +67,10 @@ export async function balances(orderIds?: string[]) {
     const x = m.get(p.orderId) ?? { total: 0, paid: 0, due: 0 };
     x.paid = p._sum.amount ?? 0;
     m.set(p.orderId, x);
+  }
+  for (const o of orders) {
+    const x = m.get(o.id);
+    if (x) x.total = Math.max(0, x.total - o.discount); // the discount comes off the whole bill
   }
   for (const x of m.values()) x.due = Math.max(0, x.total - x.paid);
   return m;

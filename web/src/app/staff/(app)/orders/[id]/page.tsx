@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
-import { addPayment, addSourcing, assignTask, outsourceTask, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
+import { addPayment, addSourcing, assignTask, outsourceTask, setDiscount, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
 import { deleteImage } from "@/lib/staff/ops-actions";
 import { ImageUpload } from "@/components/staff/ImageUpload";
 import { balances } from "@/lib/staff/data";
@@ -27,7 +27,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     where: { id },
     include: {
       client: true,
-      lines: { orderBy: { createdAt: "asc" }, include: { productType: { select: { measurements: true } }, images: { select: { id: true }, orderBy: { createdAt: "asc" } }, sourcing: { orderBy: { createdAt: "asc" }, include: { vendor: { select: { name: true } } } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } }, vendor: { select: { name: true } } } } } },
+      lines: { orderBy: { createdAt: "asc" }, include: { productType: { select: { measurements: true } }, images: { select: { id: true, title: true }, orderBy: { createdAt: "asc" } }, sourcing: { orderBy: { createdAt: "asc" }, include: { vendor: { select: { name: true } } } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } }, vendor: { select: { name: true } } } } } },
       payments: { orderBy: { createdAt: "desc" } },
       logs: { orderBy: { createdAt: "desc" }, take: 60 },
     },
@@ -41,6 +41,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const share = encodeURIComponent(
     `Hello ${o.client.name}, your order #${o.number} at Call My Tailor:\n` +
       o.lines.filter((l) => l.status !== "cancelled").map((l) => `• ${l.name} × ${l.qty} — ${rupees(l.price * l.qty)}`).join("\n") +
+      (o.discount > 0 ? `\nDiscount - ${rupees(o.discount)}` : "") +
       `\nTotal ${rupees(b.total)} · Paid ${rupees(b.paid)} · Balance ${rupees(b.due)}`,
   );
 
@@ -63,7 +64,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="space-y-4">
-      <Notice error={sp.error} saved={sp.saved} errors={{ amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
+      <Notice error={sp.error} saved={sp.saved} errors={{ discount: "That discount isn't possible: it can't be more than the bill, or leave less than what is already paid.", amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -103,11 +104,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {l.isAlteration && <Pill tone="bg-amber-100 text-amber-700">Alteration</Pill>}
                 {l.hasReference && <Pill>Reference garment</Pill>}
                 {l.sourcingRequired && <Pill>Sourcing</Pill>}
+                {l.sampleGiven && <Pill tone="bg-sky-100 text-sky-700">Sample given</Pill>}
               </div>
             </div>
 
             {parseList(l.customizations).length > 0 && <p className="mt-2 text-sm"><b>Customizations:</b> {parseList(l.customizations).join(" · ")}</p>}
-            {l.notes && <p className="mt-1 whitespace-pre-line text-sm"><b>Notes:</b> {l.notes}</p>}
+            {l.notes && <p className="mt-1 whitespace-pre-line text-sm"><b>Instructions:</b> {l.notes}</p>}
+            {l.videoLink && <p className="mt-1 text-sm"><b>Video:</b> <a href={l.videoLink} target="_blank" rel="noreferrer" className="break-all text-brand underline">{l.videoLink}</a></p>}
             {meas.length > 0 ? (
               <div className="mt-3 rounded-xl border border-line bg-soft/50 p-3">
                 <p className="mb-2 text-xs font-bold uppercase text-faint">
@@ -194,12 +197,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             </div>
 
             <div className="mt-3 border-t border-line pt-3">
-              <p className="mb-1 text-xs font-bold uppercase text-faint">Reference photos</p>
+              <p className="mb-1 text-xs font-bold uppercase text-faint">Photos (cloth, pattern, reference)</p>
               <div className="flex flex-wrap gap-2">
                 {l.images.map((im) => (
                   <div key={im.id} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <a href={`/staff/img/${im.id}`} target="_blank" rel="noreferrer"><img src={`/staff/img/${im.id}`} alt="Reference" className="h-20 w-20 rounded-lg border border-line object-cover" /></a>
+                    <a href={`/staff/img/${im.id}`} target="_blank" rel="noreferrer"><img src={`/staff/img/${im.id}`} alt={im.title || "Reference"} className="h-20 w-20 rounded-lg border border-line object-cover" /></a>
+                    <span className="block text-center text-[10px] font-semibold text-muted">{im.title || "Reference"}</span>
                     <form action={deleteImage} className="absolute right-0.5 top-0.5"><input type="hidden" name="id" value={im.id} /><input type="hidden" name="back" value={back} /><button aria-label="Delete photo" className="rounded-full bg-white/90 px-1.5 text-xs font-bold text-brand">×</button></form>
                   </div>
                 ))}
@@ -236,7 +240,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <Field label="Measuring unit"><select name="unit" defaultValue={l.unit} className={inputCls}><option value="in">Inches</option><option value="cm">Centimetres</option></select></Field>
                 <Field label="Fit"><select name="fit" defaultValue={l.fit ?? ""} className={inputCls}><option value="">—</option>{Object.entries(FITS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
                 <Field label="Body notes (posture, shoulders...)" className="sm:col-span-3"><input name="bodyNotes" defaultValue={l.bodyNotes ?? ""} className={inputCls} /></Field>
-                <Field label="Notes" className="sm:col-span-3"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
+                <Field label="Customizations / style choices (one per line)" className="sm:col-span-3"><textarea name="customizations" rows={3} defaultValue={parseList(l.customizations).join("\n")} className={inputCls} /></Field>
+                <Field label="Reference video link" className="sm:col-span-2"><input name="videoLink" type="url" defaultValue={l.videoLink ?? ""} className={inputCls} /></Field>
+                <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="sampleGiven" defaultChecked={l.sampleGiven} className="h-4 w-4" /> Sample garment given</label>
+                <Field label="Special instructions" className="sm:col-span-3"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
                 <p className="text-xs text-faint sm:col-span-3">If you switch the unit, retype the measurements in the new unit.</p>
                 {[...new Set([...parseList(l.productType?.measurements), ...meas.map(([k]) => k)])].map((k) => (
                   <Field key={k} label={k} hint={MEASURE_HINTS[k]}><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /></Field>
@@ -256,6 +263,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             {o.payments.map((p) => <li key={p.id}>{rupees(p.amount)} · {PAY_MODES[p.mode as keyof typeof PAY_MODES] ?? p.mode}{p.note ? ` · ${p.note}` : ""} · {showTime(p.createdAt)} · {p.createdBy}</li>)}
           </ul>
         )}
+        <form action={setDiscount} className="mt-3 flex flex-wrap items-end gap-2">
+          <input type="hidden" name="orderId" value={o.id} />
+          <Field label="Discount on the whole bill (₹)"><input name="discount" type="number" min={0} defaultValue={o.discount} className={`${inputCls} w-44`} /></Field>
+          <SubmitButton className="btn-outline !py-1.5 !text-[11px]">Set discount</SubmitButton>
+        </form>
         {b.due > 0 && true && (
           <form action={addPayment} className="mt-3 grid gap-3 sm:grid-cols-4">
             <input type="hidden" name="orderId" value={o.id} />

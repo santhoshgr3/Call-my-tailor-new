@@ -486,6 +486,7 @@ model ProductType {
   price        Int         @default(0)
   measurements String      @default("[]")
   tasks        String      @default("[]")
+  styles       String      @default("[]") // JSON [{name, options[]}]: style choices such as Collar -> Mandarin, Spread
   isActive     Boolean     @default(true)
   lines        OrderLine[]
   createdAt    DateTime    @default(now())
@@ -498,6 +499,9 @@ model Client {
   address   String?
   notes     String?
   profile   String       @default("{}") // saved body measurements, always in inches; "_on" = date last updated
+  email     String?
+  dob       String? // yyyy-mm-dd
+  heardFrom String? // how the customer found the shop
   orders    StaffOrder[]
   createdAt DateTime     @default(now())
 }
@@ -511,6 +515,7 @@ model StaffOrder {
   sourceRef String?     @unique
   reference String?
   notes     String?
+  discount  Int         @default(0) // rupees off the whole bill
   createdBy String
   lines     OrderLine[]
   payments  Payment[]
@@ -549,6 +554,8 @@ model OrderLine {
   measuredBy       String?
   measuredOn       DateTime?
   trialDate        DateTime? // first fitting
+  sampleGiven      Boolean        @default(false) // customer handed over a sample garment
+  videoLink        String?
   tasks            StaffTask[]
   createdAt        DateTime       @default(now())
 

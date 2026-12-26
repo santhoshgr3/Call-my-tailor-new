@@ -41,6 +41,8 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
           </tbody>
         </table>
         <div className="mt-4 ml-auto w-64 space-y-1">
+          {o.discount > 0 && <div className="flex justify-between"><span>Subtotal</span><span>{rupees(bal.total + o.discount)}</span></div>}
+          {o.discount > 0 && <div className="flex justify-between text-green-700"><span>Discount</span><span>- {rupees(o.discount)}</span></div>}
           <div className="flex justify-between font-bold"><span>Total</span><span>{rupees(bal.total)}</span></div>
           {o.payments.map((p) => <div key={p.id} className="flex justify-between text-muted"><span>{p.note === "Advance" ? "Advance paid" : "Paid"} ({PAY_MODES[p.mode as keyof typeof PAY_MODES] ?? p.mode})</span><span>- {rupees(p.amount)}</span></div>)}
           <div className="flex justify-between border-t border-line pt-1 font-bold"><span>Amount payable</span><span>{rupees(bal.due)}</span></div>

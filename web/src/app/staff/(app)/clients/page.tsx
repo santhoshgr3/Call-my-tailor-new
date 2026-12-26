@@ -33,6 +33,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
               return (
                 <tr key={c.id} className="border-t border-line">
                   <td className="p-3 font-semibold"><Link href={`/staff/orders?q=${c.phone}`} className="text-brand">{c.name}</Link>{c.address && <span className="block text-xs font-normal text-faint">{c.address}</span>}
+                    {(c.email || c.dob || c.heardFrom) && <span className="block text-xs font-normal text-faint">{[c.email, c.dob ? `Birthday ${c.dob.slice(8, 10)}/${c.dob.slice(5, 7)}` : "", c.heardFrom ? `Found us via ${c.heardFrom}` : ""].filter(Boolean).join(" · ")}</span>}
                     {(() => {
                       const { _on, ...prof } = parseMap(c.profile);
                       return (

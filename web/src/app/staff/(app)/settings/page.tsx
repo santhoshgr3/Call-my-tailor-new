@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, parseList, parseSteps } from "@/lib/staff/shared";
+import { can, parseList, parseSteps, parseStyles, stylesToText } from "@/lib/staff/shared";
 import { getShop } from "@/lib/staff/data";
 import { addMeasurement, deleteMeasurement, deleteProductType, deleteWorkRole, loadTemplates, saveAttendanceLocation, saveProductType, saveShopDetails, saveTaskList, saveWorkRole } from "@/lib/staff/settings-actions";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
@@ -33,6 +33,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {t && <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={t.isActive} className="h-4 w-4" /> Active</label>}
         </div>
         <div><p className="mb-1 text-xs font-bold uppercase text-faint">Measurements</p>{checks("measurements", measNames, t ? parseList(t.measurements) : [])}</div>
+        <label className="block text-xs font-bold uppercase text-faint">Style options (what the customer can choose)
+          <textarea name="styles" rows={4} defaultValue={t ? stylesToText(parseStyles(t.styles)) : ""} placeholder={"Collar: Regular, Spread, Mandarin\nCuff: Single button, French\nPocket: None, One, Two"} className={`${inputCls} mt-1 font-mono text-xs normal-case`} />
+          <span className="mt-0.5 block text-[11px] font-normal normal-case text-faint">One choice per line: the name, a colon, then the options separated by commas. Staff tick these on the order form.</span>
+        </label>
         <div>
           <p className="mb-1 text-xs font-bold uppercase text-faint">Work steps (in this order) and pay per piece</p>
           <div className="grid gap-2 sm:grid-cols-2">

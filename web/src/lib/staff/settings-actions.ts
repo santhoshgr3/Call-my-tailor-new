@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
-import { can, TEMPLATES, DEFAULT_MEASUREMENTS } from "./shared";
+import { can, TEMPLATES, DEFAULT_MEASUREMENTS, textToStyles } from "./shared";
 import { getShop, saveShop } from "./data";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -96,6 +96,7 @@ export async function saveProductType(fd: FormData) {
     price: Math.max(0, Math.round(Number(fd.get("price")) || 0)),
     measurements: JSON.stringify(picked(fd, "measurements")),
     tasks: JSON.stringify(steps),
+    styles: JSON.stringify(textToStyles(String(fd.get("styles") ?? ""))),
     isActive: fd.get("isActive") === "on" || !id,
   };
   if (id) await db.productType.update({ where: { id }, data });
@@ -115,7 +116,8 @@ export async function loadTemplates() {
   const shop = await getShop();
   // a few bulk writes (not one round trip per row) so this stays fast on a remote database
   await db.measurement.createMany({ data: DEFAULT_MEASUREMENTS.map((name, i) => ({ name, sortOrder: i })), skipDuplicates: true });
-  const have = new Set((await db.productType.findMany({ select: { name: true } })).map((t) => t.name.toLowerCase()));
+  const existing = await db.productType.findMany({ select: { id: true, name: true, styles: true } });
+  const have = new Set(existing.map((t) => t.name.toLowerCase()));
   const fresh = TEMPLATES.filter((t) => !have.has(t.name.toLowerCase()));
   if (fresh.length)
     await db.productType.createMany({
@@ -124,9 +126,15 @@ export async function loadTemplates() {
         gender: t.gender,
         measurements: JSON.stringify(t.measurements),
         tasks: JSON.stringify(t.tasks.filter((x) => shop.tasks.includes(x)).map((name) => ({ name, rate: 0 }))),
+        styles: JSON.stringify(t.styles ?? []),
       })),
       skipDuplicates: true,
     });
+  // garment types made earlier get the starter style options too, but only if they have none yet
+  const noStyles = existing.filter((t) => t.styles === "[]");
+  const tpl = new Map(TEMPLATES.map((t) => [t.name.toLowerCase(), t]));
+  const fill = noStyles.flatMap((t) => { const x = tpl.get(t.name.toLowerCase()); return x?.styles?.length ? [db.productType.update({ where: { id: t.id }, data: { styles: JSON.stringify(x.styles) } })] : []; });
+  if (fill.length) await db.$transaction(fill);
   const roles: [string, string[]][] = [
     ["Cutting", ["Marking", "Cutting"]],
     ["Tailoring", ["Stitching"]],

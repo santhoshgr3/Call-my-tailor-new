@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Card, Field, inputCls } from "@/components/admin/ui";
-import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum } from "@/lib/staff/shared";
+import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum, type StyleFeature } from "@/lib/staff/shared";
 import { MEASURE_GROUPS } from "@/lib/staff/measure-catalog";
 import { MeasurePicker } from "./MeasurePicker";
 
-export type TypeOpt = { id: string; name: string; gender: string; price: number; measurements: string[] };
+export type TypeOpt = { id: string; name: string; gender: string; price: number; measurements: string[]; styles: StyleFeature[] };
 
 type Line = {
   key: number;
@@ -29,12 +29,14 @@ type Line = {
   body: Record<string, string>;
   bodyNote: string;
   trialDate: string;
+  sampleGiven: boolean;
+  videoLink: string;
 };
 
 const blank = (key: number): Line => ({
   key, productTypeId: "", name: "", description: "", qty: "1", price: "", deliveryDate: "",
   isAlteration: false, hasReference: false, sourcingRequired: false, rush: false,
-  customizations: [], notes: "", measurements: {}, unit: "in", fit: "", body: {}, bodyNote: "", trialDate: "",
+  customizations: [], notes: "", measurements: {}, unit: "in", fit: "", body: {}, bodyNote: "", trialDate: "", sampleGiven: false, videoLink: "",
 });
 
 function Save() {
@@ -54,7 +56,7 @@ export function OrderForm({
   modes: [string, string][];
   action: (fd: FormData) => void | Promise<void>;
 }) {
-  const [c, setC] = useState({ name: "", phone: "", address: "", reference: "", source: sources[0] ?? "", notes: "" });
+  const [c, setC] = useState({ name: "", phone: "", address: "", reference: "", source: sources[0] ?? "", notes: "", email: "", dob: "", heardFrom: "" });
   const [lines, setLines] = useState<Line[]>([blank(1)]);
   const [advance, setAdvance] = useState("");
   const [mode, setMode] = useState("cash");
@@ -93,6 +95,11 @@ export function OrderForm({
     );
     upd(l.key, { unit, measurements: conv });
   };
+  const styleOf = (l: Line, f: StyleFeature) => l.customizations.find((x) => x.startsWith(`${f.name}: `))?.slice(f.name.length + 2) ?? "";
+  const setStyle = (l: Line, f: StyleFeature, opt: string) => {
+    const rest = l.customizations.filter((x) => !x.startsWith(`${f.name}: `));
+    upd(l.key, { customizations: styleOf(l, f) === opt ? rest : [...rest, `${f.name}: ${opt}`] });
+  };
   const total = lines.reduce((s, l) => s + (Number(l.price) || 0) * (Number(l.qty) || 0), 0);
 
   const payload = JSON.stringify({
@@ -116,6 +123,8 @@ export function OrderForm({
       unit: l.unit,
       fit: l.fit,
       trialDate: l.trialDate,
+      sampleGiven: l.sampleGiven,
+      videoLink: l.videoLink.trim(),
       bodyNotes: [...Object.entries(l.body).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), l.bodyNote.trim()].filter(Boolean).join(" · "),
     })),
   });
@@ -141,6 +150,14 @@ export function OrderForm({
             </select>
           </Field>
           <Field label="Reference (who referred)"><input value={c.reference} onChange={(e) => setC({ ...c, reference: e.target.value })} className={inputCls} /></Field>
+          <Field label="Email" hint="Optional"><input type="email" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} className={inputCls} /></Field>
+          <Field label="Date of birth" hint="Optional, for birthday offers"><input type="date" value={c.dob} onChange={(e) => setC({ ...c, dob: e.target.value })} className={inputCls} /></Field>
+          <Field label="How did the customer find you?" hint="Optional">
+            <select value={c.heardFrom} onChange={(e) => setC({ ...c, heardFrom: e.target.value })} className={inputCls}>
+              <option value="">—</option>
+              {["Instagram", "Facebook", "Google search", "Friend / family", "Walk-in", "WhatsApp", "Advertisement", "Other"].map((x) => <option key={x}>{x}</option>)}
+            </select>
+          </Field>
         </div>
         {saved && (
           <p className="mt-3 rounded-lg bg-green-50 p-2.5 text-sm font-semibold text-green-800">
@@ -178,6 +195,7 @@ export function OrderForm({
               {flag(l, "hasReference", "Reference garment available")}
               {flag(l, "sourcingRequired", "Sourcing required")}
               {flag(l, "rush", "Rush")}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={l.sampleGiven} onChange={(e) => upd(l.key, { sampleGiven: e.target.checked })} className="h-4 w-4" /> Sample garment given</label>
             </div>
             {(
               <div className="mt-4 rounded-xl border border-line bg-soft/50 p-3">
@@ -234,20 +252,40 @@ export function OrderForm({
                 </div>
               </div>
             )}
+            {(byId.get(l.productTypeId)?.styles ?? []).length > 0 && (
+              <div className="mt-4 rounded-xl border border-line bg-soft/50 p-3">
+                <p className="mb-2 text-xs font-bold uppercase text-faint">Style options</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {byId.get(l.productTypeId)!.styles.map((f) => (
+                    <div key={f.name}>
+                      <p className="mb-1 text-xs font-semibold text-muted">{f.name}</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {f.options.map((o) => (
+                          <button key={o} type="button" onClick={() => setStyle(l, f, o)} aria-pressed={styleOf(l, f) === o} className={`rounded-full border px-3 py-1 text-xs font-semibold ${styleOf(l, f) === o ? "border-brand bg-brand text-white" : "border-line bg-white text-muted"}`}>{o}</button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <div>
                 <div className="mb-1 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-faint">Customizations</span>
+                  <span className="text-xs font-bold uppercase text-faint">{(byId.get(l.productTypeId)?.styles ?? []).length ? "Other customizations" : "Customizations"}</span>
                   <button type="button" onClick={() => upd(l.key, { customizations: [...l.customizations, ""] })} className="rounded bg-brand px-2 py-0.5 text-xs font-semibold text-white">+ Add</button>
                 </div>
-                {l.customizations.map((cz, ci) => (
+                {l.customizations.map((cz, ci) => (byId.get(l.productTypeId)?.styles ?? []).some((f) => cz.startsWith(`${f.name}: `)) ? null : (
                   <div key={ci} className="mb-2 flex gap-2">
                     <input value={cz} placeholder="e.g. Boat neck, back zip" onChange={(e) => upd(l.key, { customizations: l.customizations.map((x, j) => (j === ci ? e.target.value : x)) })} className={inputCls} />
                     <button type="button" aria-label="Remove" onClick={() => upd(l.key, { customizations: l.customizations.filter((_, j) => j !== ci) })} className="px-2 text-faint hover:text-brand">×</button>
                   </div>
                 ))}
               </div>
-              <Field label="Notes / instructions"><textarea value={l.notes} onChange={(e) => upd(l.key, { notes: e.target.value })} rows={3} className={inputCls} /></Field>
+              <div className="space-y-3">
+                <Field label="Special instructions"><textarea value={l.notes} onChange={(e) => upd(l.key, { notes: e.target.value })} rows={3} className={inputCls} /></Field>
+                <Field label="Reference video link" hint="Optional (YouTube, Instagram ...)"><input type="url" value={l.videoLink} onChange={(e) => upd(l.key, { videoLink: e.target.value })} placeholder="https://" className={inputCls} /></Field>
+              </div>
             </div>
           </Card>
         );

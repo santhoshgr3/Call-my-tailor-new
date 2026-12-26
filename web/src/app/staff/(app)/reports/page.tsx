@@ -14,7 +14,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const from = new Date(`${m}-01T00:00:00+05:30`);
   const to = new Date(new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 1)).toISOString().slice(0, 10) + "T00:00:00+05:30");
   const [orders, pays, exp, vendorPaid, slips, tasksDone, delivered, bal, open] = await Promise.all([
-    db.staffOrder.findMany({ where: { createdAt: { gte: from, lt: to } }, select: { id: true, source: true, lines: { where: { status: { not: "cancelled" } }, select: { name: true, qty: true, price: true } } } }),
+    db.staffOrder.findMany({ where: { createdAt: { gte: from, lt: to } }, select: { id: true, source: true, discount: true, lines: { where: { status: { not: "cancelled" } }, select: { name: true, qty: true, price: true } } } }),
     db.payment.aggregate({ _sum: { amount: true }, where: { createdAt: { gte: from, lt: to } } }),
     db.expense.aggregate({ _sum: { amount: true }, where: { day: { startsWith: m } } }),
     db.poPayment.aggregate({ _sum: { amount: true }, where: { createdAt: { gte: from, lt: to } } }),
@@ -24,7 +24,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     balances(),
     db.orderLine.count({ where: { status: { in: ACTIVE_LINE }, deliveryDate: { lt: dayDate(todayIST()) } } }),
   ]);
-  const billed = orders.reduce((s, o) => s + o.lines.reduce((a, l) => a + l.price * l.qty, 0), 0);
+  const billed = orders.reduce((s, o) => s + Math.max(0, o.lines.reduce((a, l) => a + l.price * l.qty, 0) - o.discount), 0);
   const received = pays._sum.amount ?? 0, spent = (exp._sum.amount ?? 0) + (vendorPaid._sum.amount ?? 0) + (slips._sum.net ?? 0);
   const receivable = [...bal.values()].reduce((s, b) => s + b.due, 0);
   const by = (pick: (o: (typeof orders)[number]) => [string, number][]) => {

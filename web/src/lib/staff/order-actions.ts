@@ -17,6 +17,9 @@ const Payload = z.object({
   phone: z.string(),
   address: z.string().max(500).optional(),
   reference: z.string().max(100).optional(),
+  email: z.string().max(120).optional(),
+  dob: z.union([isoDate, z.literal("")]).optional(),
+  heardFrom: z.string().max(40).optional(),
   source: z.string().max(40).optional(),
   notes: z.string().max(2000).optional(),
   advance: z.number().int().min(0).max(10_000_000).optional(),
@@ -41,6 +44,8 @@ const Payload = z.object({
         fit: z.string().max(10).optional(),
         bodyNotes: z.string().max(300).optional(),
         trialDate: z.union([isoDate, z.literal("")]).optional(),
+        sampleGiven: z.boolean().optional(),
+        videoLink: z.string().max(300).optional(),
       }),
     )
     .min(1)
@@ -93,8 +98,8 @@ export async function createOrder(fd: FormData) {
 
   const client = await db.client.upsert({
     where: { phone },
-    create: { phone, name: p.name, address: p.address || null },
-    update: { name: p.name, ...(p.address ? { address: p.address } : {}) },
+    create: { phone, name: p.name, address: p.address || null, email: p.email?.trim() || null, dob: p.dob || null, heardFrom: p.heardFrom || null },
+    update: { name: p.name, ...(p.address ? { address: p.address } : {}), ...(p.email?.trim() ? { email: p.email.trim() } : {}), ...(p.dob ? { dob: p.dob } : {}), ...(p.heardFrom ? { heardFrom: p.heardFrom } : {}) },
   });
 
   const typeIds = [...new Set(p.lines.map((l) => l.productTypeId).filter(Boolean) as string[])];
@@ -130,6 +135,8 @@ export async function createOrder(fd: FormData) {
             fit: l.fit && l.fit in FITS ? l.fit : null,
             bodyNotes: l.bodyNotes?.trim() || null,
             trialDate: l.trialDate ? dayDate(l.trialDate) : null,
+            sampleGiven: !!l.sampleGiven,
+            videoLink: /^https?:\/\//i.test(l.videoLink?.trim() ?? "") ? l.videoLink!.trim() : null,
             measuredBy: Object.keys(cleaned[idx] ?? {}).length ? me.name : null,
             measuredOn: Object.keys(cleaned[idx] ?? {}).length ? new Date() : null,
             tasks: { create: steps.map((s, i) => ({ name: s.name, seq: i + 1, rate: s.rate })) },
@@ -216,12 +223,31 @@ export async function updateLine(fd: FormData) {
       fit: fit in FITS ? fit : null,
       bodyNotes: text(fd, "bodyNotes", 300) || null,
       trialDate: isoDate.safeParse(trial).success ? dayDate(trial) : null,
+      sampleGiven: fd.get("sampleGiven") === "on",
+      customizations: JSON.stringify(text(fd, "customizations", 3000).split("\n").map((c) => c.trim().slice(0, 200)).filter(Boolean).slice(0, 30)),
+      videoLink: /^https?:\/\//i.test(text(fd, "videoLink", 300)) ? text(fd, "videoLink", 300) : null,
       ...(changed ? { measuredBy: me.name, measuredOn: new Date() } : {}),
     },
   });
   if (changed && order) await rememberProfile(order.clientId, m, unit);
   await log(l.orderId, me.name, `${l.name}: details updated`);
   redirect(`/staff/orders/${l.orderId}`);
+}
+
+/** Rupees off the whole bill (can't be more than the bill, and can't go below what is already paid). */
+export async function setDiscount(fd: FormData) {
+  const me = await requireStaff(can.billing);
+  const orderId = text(fd, "orderId", 40);
+  const o = await db.staffOrder.findUnique({ where: { id: orderId }, select: { discount: true } });
+  if (!o) redirect("/staff/orders");
+  const want = Math.round(Number(fd.get("discount")));
+  const bal = (await balances([orderId])).get(orderId) ?? { total: 0, paid: 0, due: 0 };
+  const gross = bal.total + o.discount;
+  if (!Number.isFinite(want) || want < 0 || want > gross || gross - want < bal.paid) redirect(`/staff/orders/${orderId}?error=discount`);
+  await db.staffOrder.update({ where: { id: orderId }, data: { discount: want } });
+  await log(orderId, me.name, want ? `Discount set to ₹${want}` : "Discount removed");
+  revalidatePath("/staff/billing");
+  redirect(`/staff/orders/${orderId}?saved=1`);
 }
 
 export async function addPayment(fd: FormData) {

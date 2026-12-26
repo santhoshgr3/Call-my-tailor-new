@@ -20,6 +20,7 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
   const router = useRouter();
   const ref = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
+  const [kind, setKind] = useState("Reference");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -31,7 +32,8 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
       const body = new FormData();
       body.set("file", await shrink(f), f.name);
       if (lineId) body.set("lineId", lineId);
-      if (title) body.set("title", title);
+      if (lineId) body.set("title", kind);
+      else if (title) body.set("title", title);
       const r = await fetch("/staff/img", { method: "POST", body });
       if (!r.ok) {
         setErr((await r.json().catch(() => ({}))).error || "Upload failed");
@@ -46,6 +48,11 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {lineId && (
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="What is this photo of?" className="rounded border border-line px-2 py-1.5 text-xs">
+          {["Reference", "Cloth", "Pattern", "Sample garment"].map((k) => <option key={k}>{k}</option>)}
+        </select>
+      )}
       {withTitle && <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" className="rounded border border-line px-2 py-1.5 text-sm" />}
       <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => pick(e.target.files)} />
       <button type="button" disabled={busy} onClick={() => ref.current?.click()} className="btn-outline !px-3 !py-1.5 !text-[11px] disabled:opacity-50">
