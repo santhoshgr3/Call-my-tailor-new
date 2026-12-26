@@ -4,6 +4,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can, PAY_MODES } from "@/lib/staff/shared";
 import { balances, getShop } from "@/lib/staff/data";
 import { rupees, showDay } from "@/lib/staff/format";
+import { getSiteConfig } from "@/lib/settings";
 import { PrintButton } from "@/components/staff/PrintButton";
 
 export default async function Invoice({ params }: { params: Promise<{ id: string }> }) {
@@ -11,6 +12,7 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
   const { id } = await params;
   const o = await db.staffOrder.findUnique({ where: { id }, include: { client: true, lines: { orderBy: { createdAt: "asc" } }, payments: { orderBy: { createdAt: "asc" } } } });
   if (!o) notFound();
+  const site = await getSiteConfig();
   const [shop, bal] = [await getShop(), (await balances([o.id])).get(o.id) ?? { total: 0, paid: 0, due: 0 }];
   const lines = o.lines.filter((l) => l.status !== "cancelled");
   const last = lines.map((l) => l.deliveryDate).filter(Boolean).sort((a, b) => a!.getTime() - b!.getTime()).pop() ?? null;
@@ -19,6 +21,8 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
       <div className="mb-4 flex justify-end print:hidden"><PrintButton /></div>
       <div className="rounded-lg border border-line bg-white p-8 text-sm print:border-0 print:p-0">
         <div className="text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={site.logo || "/logo.png"} alt={shop.name} width={200} height={79} className="mx-auto mb-2 h-16 w-auto" />
           <h1 className="text-xl font-bold">{shop.legalName || shop.name}</h1>
           {shop.address && <p>{shop.address}</p>}
           {shop.phone && <p>Mobile: {shop.phone}</p>}
