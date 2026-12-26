@@ -113,27 +113,26 @@ export async function deleteProductType(fd: FormData) {
 export async function loadTemplates() {
   await requireStaff(can.settings);
   const shop = await getShop();
-  for (const [i, name] of DEFAULT_MEASUREMENTS.entries())
-    await db.measurement.upsert({ where: { name }, create: { name, sortOrder: i }, update: {} });
+  // a few bulk writes (not one round trip per row) so this stays fast on a remote database
+  await db.measurement.createMany({ data: DEFAULT_MEASUREMENTS.map((name, i) => ({ name, sortOrder: i })), skipDuplicates: true });
   const have = new Set((await db.productType.findMany({ select: { name: true } })).map((t) => t.name.toLowerCase()));
-  for (const t of TEMPLATES) {
-    if (have.has(t.name.toLowerCase())) continue;
-    await db.productType.create({
-      data: {
+  const fresh = TEMPLATES.filter((t) => !have.has(t.name.toLowerCase()));
+  if (fresh.length)
+    await db.productType.createMany({
+      data: fresh.map((t) => ({
         name: t.name,
         gender: t.gender,
         measurements: JSON.stringify(t.measurements),
         tasks: JSON.stringify(t.tasks.filter((x) => shop.tasks.includes(x)).map((name) => ({ name, rate: 0 }))),
-      },
+      })),
+      skipDuplicates: true,
     });
-  }
   const roles: [string, string[]][] = [
     ["Cutting", ["Marking", "Cutting"]],
     ["Tailoring", ["Stitching"]],
     ["Embroidery", ["Embroidery"]],
     ["Finishing", ["Finishing", "Trial", "Packing"]],
   ];
-  for (const [name, tasks] of roles)
-    await db.workRole.upsert({ where: { name }, create: { name, tasks: JSON.stringify(tasks.filter((x) => shop.tasks.includes(x))) }, update: {} });
+  await db.workRole.createMany({ data: roles.map(([name, tasks]) => ({ name, tasks: JSON.stringify(tasks.filter((x) => shop.tasks.includes(x))) })), skipDuplicates: true });
   back();
 }
