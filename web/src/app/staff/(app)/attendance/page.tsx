@@ -5,11 +5,12 @@ import { checkIn, checkOut, toggleLeave } from "@/lib/staff/misc-actions";
 import { decideRequest, requestLeave } from "@/lib/staff/ops-actions";
 import { clock, todayIST } from "@/lib/staff/format";
 import { Card, inputCls } from "@/components/admin/ui";
-import { Pill, Tile } from "@/components/staff/ui";
+import { Notice, Pill, Tile } from "@/components/staff/ui";
+import { CheckInButton } from "@/components/staff/CheckInButton";
 
 const hours = (a: Date | null, b: Date | null) => (a && b ? ((b.getTime() - a.getTime()) / 3_600_000).toFixed(1) : "—");
 
-export default async function Attendance({ searchParams }: { searchParams: Promise<{ d?: string; sent?: string }> }) {
+export default async function Attendance({ searchParams }: { searchParams: Promise<{ d?: string; sent?: string; error?: string }> }) {
   const me = await requireStaff();
   const today = todayIST();
   const d = /^\d{4}-\d{2}-\d{2}$/.test((await searchParams).d ?? "") ? (await searchParams).d! : today;
@@ -26,12 +27,13 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-brand-dark">Attendance</h1>
+      <Notice error={(await searchParams).error} errors={{ far: "You are not at the shop, so check-in was refused. Move to the shop and try again.", nogps: "Your location was not received. Allow location for this site and try again." }} />
       <Card>
         <p className="mb-2 text-sm text-muted">Today, {today}</p>
         {mine?.status === "leave" ? <p className="font-semibold">You are marked on leave today.</p> : (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm">Check-in: <b>{clock(mine?.checkIn)}</b> · Check-out: <b>{clock(mine?.checkOut)}</b></p>
-            {!mine?.checkIn || mine.checkOut ? <form action={checkIn}><button className="btn-brand !py-2 !text-[12px]">{mine?.checkOut ? "Check in again" : "Check in"}</button></form> : <form action={checkOut}><button className="btn-brand !py-2 !text-[12px]">Check out</button></form>}
+            {!mine?.checkIn || mine.checkOut ? <CheckInButton action={checkIn} label={mine?.checkOut ? "Check in again" : "Check in"} /> : <form action={checkOut}><button className="btn-brand !py-2 !text-[12px]">Check out</button></form>}
           </div>
         )}
       </Card>

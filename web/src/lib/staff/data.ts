@@ -11,6 +11,11 @@ export type Shop = {
   terms: string;
   tasks: string[];
   capacity: number;
+  /** attendance location: check-in only works within geoRadius metres of this point */
+  geoLat: number;
+  geoLng: number;
+  geoRadius: number;
+  geoRequired: boolean;
 };
 
 /** Shop details used on invoices, plus the master list of work steps. Stored in the Setting table. */
@@ -28,6 +33,10 @@ export async function getShop(): Promise<Shop> {
     gst: v.gst || "",
     terms: v.terms ?? "Order confirmation is processed only after advance payment.",
     capacity: Number.isFinite(v.capacity) && Number(v.capacity) > 0 ? Math.round(Number(v.capacity)) : 10,
+    geoLat: Number.isFinite(v.geoLat) ? Number(v.geoLat) : 28.523457,
+    geoLng: Number.isFinite(v.geoLng) ? Number(v.geoLng) : 77.234255,
+    geoRadius: Number.isFinite(v.geoRadius) && Number(v.geoRadius) > 0 ? Math.round(Number(v.geoRadius)) : 100,
+    geoRequired: v.geoRequired !== false,
     tasks: Array.isArray(v.tasks) && v.tasks.length ? v.tasks.map(String) : DEFAULT_TASKS,
   };
 }

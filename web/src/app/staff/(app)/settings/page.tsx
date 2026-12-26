@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, parseList, parseSteps } from "@/lib/staff/shared";
 import { getShop } from "@/lib/staff/data";
-import { addMeasurement, deleteMeasurement, deleteProductType, deleteWorkRole, loadTemplates, saveProductType, saveShopDetails, saveTaskList, saveWorkRole } from "@/lib/staff/settings-actions";
+import { addMeasurement, deleteMeasurement, deleteProductType, deleteWorkRole, loadTemplates, saveAttendanceLocation, saveProductType, saveShopDetails, saveTaskList, saveWorkRole } from "@/lib/staff/settings-actions";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string; error?: string }> }) {
@@ -72,6 +72,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Field label="Pieces the shop can finish per day" hint="Used by Check availability"><input name="capacity" type="number" min={1} defaultValue={shop.capacity} className={inputCls} /></Field>
           <Field label="Address" className="sm:col-span-2"><input name="address" defaultValue={shop.address} className={inputCls} /></Field>
           <Field label="Terms & conditions" className="sm:col-span-2"><textarea name="terms" rows={3} defaultValue={shop.terms} className={inputCls} /></Field>
+          <div><SubmitButton>Save</SubmitButton></div>
+        </form>
+      </Card>
+
+      <Card>
+        <h2 className="mb-1 font-bold">Attendance location</h2>
+        <p className="mb-3 text-xs text-faint">Staff can check in only when their phone is within this distance of the shop. They must allow location access in the browser.</p>
+        <form action={saveAttendanceLocation} className="grid gap-3 sm:grid-cols-3">
+          <Field label="Latitude"><input name="geoLat" defaultValue={shop.geoLat} inputMode="decimal" required className={inputCls} /></Field>
+          <Field label="Longitude"><input name="geoLng" defaultValue={shop.geoLng} inputMode="decimal" required className={inputCls} /></Field>
+          <Field label="Allowed distance (metres)" hint="20 to 5000"><input name="geoRadius" type="number" min={20} max={5000} defaultValue={shop.geoRadius} required className={inputCls} /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="geoRequired" defaultChecked={shop.geoRequired} className="h-4 w-4" /> Require the shop location to check in</label>
           <div><SubmitButton>Save</SubmitButton></div>
         </form>
       </Card>

@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
-import { can, parseMap, toNum } from "./shared";
+import { getShop } from "./data";
+import { can, metresBetween, parseMap, toNum } from "./shared";
 import { todayIST } from "./format";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -27,8 +28,17 @@ export async function deleteAppointment(fd: FormData) {
   redirect(`/staff/calendar?m=${text(fd, "m", 7)}`);
 }
 
-export async function checkIn() {
+export async function checkIn(fd: FormData) {
   const me = await requireStaff();
+  const shop = await getShop();
+  if (shop.geoRequired) {
+    const lat = Number(fd.get("lat"));
+    const lng = Number(fd.get("lng"));
+    const acc = Math.min(100, Math.max(0, Number(fd.get("acc")) || 0));
+    if (!fd.get("lat") || !Number.isFinite(lat) || !Number.isFinite(lng)) redirect("/staff/attendance?error=nogps");
+    // GPS is never exact, so give the phone's own accuracy (up to 100 m) as benefit of the doubt
+    if (metresBetween(lat, lng, shop.geoLat, shop.geoLng) - acc > shop.geoRadius) redirect("/staff/attendance?error=far");
+  }
   const day = todayIST();
   await db.attendance.upsert({
     where: { staffId_day: { staffId: me.id, day } },

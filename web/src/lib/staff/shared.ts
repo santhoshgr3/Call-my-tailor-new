@@ -163,3 +163,10 @@ export const normPhone = (s: string) => {
   const t = d.length > 10 ? d.slice(-10) : d;
   return t.length === 10 ? t : "";
 };
+
+/** Great-circle distance in metres between two lat/lng points. */
+export function metresBetween(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lng2 - lng1) / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}

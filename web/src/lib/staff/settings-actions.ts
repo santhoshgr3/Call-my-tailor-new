@@ -25,6 +25,17 @@ export async function saveShopDetails(fd: FormData) {
   back();
 }
 
+export async function saveAttendanceLocation(fd: FormData) {
+  await requireStaff(can.settings);
+  const cur = await getShop();
+  const lat = Number(text(fd, "geoLat", 20));
+  const lng = Number(text(fd, "geoLng", 20));
+  const radius = Math.round(Number(text(fd, "geoRadius", 6)));
+  if (!(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180) || !(radius >= 20 && radius <= 5000)) redirect("/staff/settings?error=geo");
+  await saveShop({ ...cur, geoLat: lat, geoLng: lng, geoRadius: radius, geoRequired: fd.get("geoRequired") === "on" });
+  back();
+}
+
 export async function saveTaskList(fd: FormData) {
   await requireStaff(can.settings);
   const cur = await getShop();
