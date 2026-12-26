@@ -42,7 +42,8 @@ export const can = {
 
 export const DEFAULT_TASKS = ["Marking", "Cutting", "Stitching", "Embroidery", "Finishing", "Trial", "Packing"];
 /** Every measuring point a tailor normally takes, with a one-line "how to measure" hint. */
-export const MEASURE_HINTS: Record<string, string> = {
+import { CATALOG, CATALOG_HINTS } from "./measure-catalog";
+const BASE_HINTS: Record<string, string> = {
   Neck: "Around the base of the neck, one finger of room",
   Chest: "Fullest part, under the arms, tape level",
   "Upper chest": "Just below the armpits, over the shoulder blades",
@@ -79,11 +80,9 @@ export const MEASURE_HINTS: Record<string, string> = {
   "Lehenga length": "Waist to the floor, in heels if worn",
   "Salwar length": "Waist to ankle",
 };
-const LENGTHS = new Set(["Jacket length", "Shirt length", "Kurta length", "Sherwani length", "Front length", "Blouse length", "Dress length", "Lehenga length", "Salwar length", "Front neck depth", "Back neck depth"]);
-const UPPER_SET = new Set(["Neck", "Upper chest", "Chest", "Stomach", "Waist", "Hip", "Shoulder", "Back width", "Sleeve length", "Bicep", "Wrist", "Bust", "Under bust", "Armhole", "Sleeve round"]);
-/** Which part of the body a measuring point belongs to (used to group the boxes). */
-export const measureGroup = (name: string) => (LENGTHS.has(name) ? "Lengths" : UPPER_SET.has(name) ? "Upper body" : MEASURE_HINTS[name] ? "Lower body" : "Other");
-export const DEFAULT_MEASUREMENTS = Object.keys(MEASURE_HINTS);
+export { catalogGroup as measureGroup } from "./measure-catalog";
+export const MEASURE_HINTS: Record<string, string> = { ...CATALOG_HINTS, ...BASE_HINTS };
+export const DEFAULT_MEASUREMENTS = CATALOG.map((c) => c.name);
 
 export const FITS = { slim: "Slim", regular: "Regular", relaxed: "Relaxed", classic: "Classic" } as const;
 /** Quick body-shape notes the cutter needs; saved as plain text on the product. */

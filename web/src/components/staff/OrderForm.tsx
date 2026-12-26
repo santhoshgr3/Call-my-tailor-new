@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Card, Field, inputCls } from "@/components/admin/ui";
 import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum } from "@/lib/staff/shared";
+import { MEASURE_GROUPS } from "@/lib/staff/measure-catalog";
+import { MeasurePicker } from "./MeasurePicker";
 
 export type TypeOpt = { id: string; name: string; gender: string; price: number; measurements: string[] };
 
@@ -57,6 +59,7 @@ export function OrderForm({
   const [advance, setAdvance] = useState("");
   const [mode, setMode] = useState("cash");
   const [next, setNext] = useState(2);
+  const [picking, setPicking] = useState<number | null>(null);
   const [saved, setSaved] = useState<{ profile: Record<string, string>; on: string | null; orders: number } | null>(null);
   const byId = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
 
@@ -74,6 +77,11 @@ export function OrderForm({
   const pick = (key: number, id: string) => {
     const t = byId.get(id);
     upd(key, t ? { productTypeId: id, name: t.name, price: String(t.price || ""), measurements: Object.fromEntries(t.measurements.map((m) => [m, saved?.profile[m] ? String(fromInches(Number(saved.profile[m]), "in")) : ""])) } : { productTypeId: "", measurements: {} });
+  };
+  const applyPick = (l: Line, names: string[]) => {
+    const keep = Object.fromEntries(names.map((n) => [n, l.measurements[n] ?? (saved?.profile[n] ? String(fromInches(Number(saved.profile[n]), l.unit)) : "")]));
+    upd(l.key, { measurements: keep });
+    setPicking(null);
   };
   const setUnit = (l: Line, unit: "in" | "cm") => {
     if (unit === l.unit) return;
@@ -143,7 +151,6 @@ export function OrderForm({
       </Card>
 
       {lines.map((l, i) => {
-        const t = byId.get(l.productTypeId);
         return (
           <Card key={l.key}>
             <div className="mb-3 flex items-center justify-between">
@@ -172,18 +179,20 @@ export function OrderForm({
               {flag(l, "sourcingRequired", "Sourcing required")}
               {flag(l, "rush", "Rush")}
             </div>
-            {t && t.measurements.length > 0 && (
+            {(
               <div className="mt-4 rounded-xl border border-line bg-soft/50 p-3">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold uppercase text-faint">Measurements ({l.unit === "cm" ? "centimetres" : "inches"})</p>
+                  <button type="button" onClick={() => setPicking(l.key)} className="rounded-full bg-brand px-3 py-1 text-xs font-bold text-white">＋ Choose measurements</button>
                   <div className="flex gap-1">
                     {(["in", "cm"] as const).map((u) => (
                       <button key={u} type="button" onClick={() => setUnit(l, u)} className={`rounded-full border px-3 py-0.5 text-xs font-bold ${l.unit === u ? "border-brand bg-brand text-white" : "border-line bg-white text-muted"}`}>{u === "in" ? "Inches" : "Cm"}</button>
                     ))}
                   </div>
                 </div>
-                {["Upper body", "Lengths", "Lower body", "Other"].map((g) => {
-                  const names = t.measurements.filter((m) => measureGroup(m) === g);
+                {Object.keys(l.measurements).length === 0 && <p className="mb-3 text-sm text-muted">No measurements chosen. Pick a product type above, or press <b>Choose measurements</b> to select them with pictures.</p>}
+                {MEASURE_GROUPS.map((g) => {
+                  const names = Object.keys(l.measurements).filter((m) => measureGroup(m) === g);
                   if (!names.length) return null;
                   return (
                     <div key={g} className="mb-3">
@@ -194,7 +203,7 @@ export function OrderForm({
                           const bad = v.trim() !== "" && !Number.isFinite(toNum(v));
                           return (
                             <label key={m} className="block text-xs font-semibold text-muted" title={MEASURE_HINTS[m]}>
-                              {m}
+                              <span className="flex items-center justify-between">{m}<button type="button" aria-label={`Remove ${m}`} onClick={() => upd(l.key, { measurements: Object.fromEntries(Object.entries(l.measurements).filter(([k]) => k !== m)) })} className="px-1 text-faint hover:text-brand">×</button></span>
                               <input value={v} onChange={(e) => upd(l.key, { measurements: { ...l.measurements, [m]: e.target.value } })} inputMode="decimal" placeholder={l.unit} aria-invalid={bad} className={`${inputCls} mt-1 ${bad ? "!border-red-500" : ""}`} />
                               {MEASURE_HINTS[m] && <span className="mt-0.5 block text-[10px] font-normal leading-tight text-faint">{MEASURE_HINTS[m]}</span>}
                             </label>
@@ -244,6 +253,10 @@ export function OrderForm({
         );
       })}
 
+      {picking !== null && (() => {
+        const pl = lines.find((x) => x.key === picking);
+        return pl ? <MeasurePicker chosen={Object.keys(pl.measurements)} onDone={(n) => applyPick(pl, n)} onClose={() => setPicking(null)} /> : null;
+      })()}
       <button type="button" onClick={() => { setLines((ls) => [...ls, blank(next)]); setNext(next + 1); }} className="w-full rounded-lg border border-dashed border-brand py-2 text-sm font-semibold text-brand">
         + Add product
       </button>
