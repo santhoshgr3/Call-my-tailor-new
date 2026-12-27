@@ -7,7 +7,7 @@ import { can, TEMPLATES, DEFAULT_MEASUREMENTS, textToStyles } from "./shared";
 import { getShop, saveShop } from "./data";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
-const back = (msg = "saved") => redirect(`/staff/settings?${msg}=1`);
+const back = (msg = "saved", to = "/staff/settings") => redirect(`${to}?${msg}=1`);
 
 export async function saveShopDetails(fd: FormData) {
   await requireStaff(can.settings);
@@ -85,7 +85,7 @@ export async function saveProductType(fd: FormData) {
   const id = text(fd, "id", 40);
   const name = text(fd, "name", 80);
   const gender = ["male", "female", "unisex"].includes(text(fd, "gender", 10)) ? text(fd, "gender", 10) : "unisex";
-  if (!name) back("error");
+  if (!name) back("error", id ? `/staff/products/${id}` : "/staff/products/new");
   const shop = await getShop();
   const steps = shop.tasks
     .filter((t) => picked(fd, "tasks").includes(t))
@@ -94,25 +94,32 @@ export async function saveProductType(fd: FormData) {
     name,
     gender,
     price: Math.max(0, Math.round(Number(fd.get("price")) || 0)),
+    leadDays: Math.min(365, Math.max(0, Math.round(Number(fd.get("leadDays")) || 0))),
     measurements: JSON.stringify(picked(fd, "measurements")),
     tasks: JSON.stringify(steps),
     styles: JSON.stringify(textToStyles(String(fd.get("styles") ?? ""))),
     isActive: fd.get("isActive") === "on" || !id,
   };
-  if (id) await db.productType.update({ where: { id }, data });
-  else await db.productType.create({ data });
-  back();
+  const dup = await db.productType.findFirst({ where: { name: { equals: name, mode: "insensitive" }, ...(id ? { NOT: { id } } : {}) }, select: { id: true } });
+  if (dup) back("duplicate", id ? `/staff/products/${id}` : "/staff/products/new");
+  if (id) {
+    await db.productType.update({ where: { id }, data });
+    back("saved", `/staff/products/${id}`);
+  }
+  await db.productType.create({ data });
+  back("saved", "/staff/products");
 }
 
 export async function deleteProductType(fd: FormData) {
   await requireStaff(can.settings);
   await db.productType.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
-  back();
+  back("saved", "/staff/products");
 }
 
 /** Starter garment types, measurements and work steps — only adds what is missing. */
-export async function loadTemplates() {
+export async function loadTemplates(fd?: FormData) {
   await requireStaff(can.settings);
+  const to = fd && String(fd.get("back") ?? "") === "products" ? "/staff/products" : "/staff/settings";
   const shop = await getShop();
   // a few bulk writes (not one round trip per row) so this stays fast on a remote database
   await db.measurement.createMany({ data: DEFAULT_MEASUREMENTS.map((name, i) => ({ name, sortOrder: i })), skipDuplicates: true });
@@ -127,6 +134,7 @@ export async function loadTemplates() {
         measurements: JSON.stringify(t.measurements),
         tasks: JSON.stringify(t.tasks.filter((x) => shop.tasks.includes(x)).map((name) => ({ name, rate: 0 }))),
         styles: JSON.stringify(t.styles ?? []),
+        leadDays: t.name.match(/suit|sherwani|achkan|tuxedo|lehenga|gown|bandhgala|indo/i) ? 14 : 7,
       })),
       skipDuplicates: true,
     });
@@ -142,5 +150,5 @@ export async function loadTemplates() {
     ["Finishing", ["Finishing", "Trial", "Packing"]],
   ];
   await db.workRole.createMany({ data: roles.map(([name, tasks]) => ({ name, tasks: JSON.stringify(tasks.filter((x) => shop.tasks.includes(x))) })), skipDuplicates: true });
-  back();
+  back("saved", to);
 }

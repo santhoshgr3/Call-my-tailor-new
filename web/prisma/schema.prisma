@@ -484,6 +484,7 @@ model ProductType {
   name         String
   gender       String      @default("unisex") // male | female | unisex
   price        Int         @default(0)
+  leadDays     Int         @default(7) // usual days from order to delivery
   measurements String      @default("[]")
   tasks        String      @default("[]")
   styles       String      @default("[]") // JSON [{name, options[]}]: style choices such as Collar -> Mandarin, Spread

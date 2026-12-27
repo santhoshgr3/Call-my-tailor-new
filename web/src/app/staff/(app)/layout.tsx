@@ -14,6 +14,7 @@ export default async function StaffAppLayout({ children }: { children: React.Rea
         items: [
           can.orders(r) && { href: "/staff/orders", label: "Orders" },
           can.orders(r) && { href: "/staff/orders/new", label: "+ New order" },
+          can.settings(r) && { href: "/staff/products", label: "Products" },
           { href: "/staff/tasks", label: "Tasks" },
           can.orders(r) && { href: "/staff/calendar", label: "Calendar" },
           can.availability(r) && { href: "/staff/availability", label: "Check availability" },

@@ -108,7 +108,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </div>
             </div>
 
-            {parseList(l.customizations).length > 0 && <p className="mt-2 text-sm"><b>Customizations:</b> {parseList(l.customizations).join(" · ")}</p>}
+            {parseList(l.customizations).length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {parseList(l.customizations).map((c, ci) => {
+                  const k = c.indexOf(": ");
+                  return k > 0
+                    ? <span key={ci} className="rounded-full border border-line bg-soft px-3 py-1 text-xs"><span className="text-muted">{c.slice(0, k)}:</span> <b>{c.slice(k + 2)}</b></span>
+                    : <span key={ci} className="rounded-full border border-line bg-soft px-3 py-1 text-xs font-semibold">{c}</span>;
+                })}
+              </div>
+            )}
             {l.notes && <p className="mt-1 whitespace-pre-line text-sm"><b>Instructions:</b> {l.notes}</p>}
             {l.videoLink && <p className="mt-1 text-sm"><b>Video:</b> <a href={l.videoLink} target="_blank" rel="noreferrer" className="break-all text-brand underline">{l.videoLink}</a></p>}
             {meas.length > 0 ? (

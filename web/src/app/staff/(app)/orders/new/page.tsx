@@ -20,7 +20,7 @@ export default async function NewOrder({ searchParams }: { searchParams: Promise
       )}
       <OrderForm
         action={createOrder}
-        types={types.map((t) => ({ id: t.id, name: t.name, gender: t.gender, price: t.price, measurements: parseList(t.measurements), styles: parseStyles(t.styles) }))}
+        types={types.map((t) => ({ id: t.id, name: t.name, gender: t.gender, price: t.price, measurements: parseList(t.measurements), styles: parseStyles(t.styles), leadDays: t.leadDays }))}
         sources={SOURCES}
         modes={Object.entries(PAY_MODES)}
       />
