@@ -51,7 +51,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       </div></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-3 font-bold">Add appointment</h2>
+          <h2 className="mb-1 font-bold">Add appointment</h2>
+          <p className="mb-3 text-xs text-faint">Sending someone to the customer&apos;s home? <Link href="/staff/visits" className="font-semibold text-brand">Add it under Home visits</Link>.</p>
           {sp.error && <p className="mb-2 text-sm font-semibold text-brand">Enter a name, date and time.</p>}
           <form action={addAppointment} className="grid gap-3 sm:grid-cols-2">
             <Field label="Client name *"><input name="clientName" required className={inputCls} /></Field>

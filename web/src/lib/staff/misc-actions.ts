@@ -6,6 +6,7 @@ import { requireStaff } from "./auth";
 import { getShop } from "./data";
 import { can, metresBetween, parseMap, toNum } from "./shared";
 import { todayIST } from "./format";
+import { visitorId } from "./access";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
 const isoDay = /^\d{4}-\d{2}-\d{2}$/;
@@ -15,37 +16,46 @@ export async function addAppointment(fd: FormData) {
   const clientName = text(fd, "clientName", 100);
   const date = text(fd, "date", 10);
   const time = text(fd, "time", 5) || "10:00";
-  if (!clientName || !isoDay.test(date) || !/^\d{2}:\d{2}$/.test(time)) redirect(`/staff/calendar?m=${date.slice(0, 7)}&error=1`);
+  const toVisits = text(fd, "back", 10) === "visits";
+  if (!clientName || !isoDay.test(date) || !/^\d{2}:\d{2}$/.test(time)) redirect(toVisits ? "/staff/visits?error=1" : `/staff/calendar?m=${date.slice(0, 7)}&error=1`);
   await db.appointment.create({
-    data: { clientName, phone: text(fd, "phone", 20) || null, note: text(fd, "note", 300) || null, at: new Date(`${date}T${time}:00+05:30`), createdBy: me.name },
+    data: { clientName, phone: text(fd, "phone", 20) || null, note: text(fd, "note", 300) || null, address: text(fd, "address", 300) || null, assignedToId: await visitorId(text(fd, "staffId", 40)), at: new Date(`${date}T${time}:00+05:30`), createdBy: me.name },
   });
+  if (toVisits) redirect("/staff/visits?saved=1");
   redirect(`/staff/calendar?m=${date.slice(0, 7)}`);
 }
 
 export async function deleteAppointment(fd: FormData) {
   await requireStaff(can.orders);
   await db.appointment.delete({ where: { id: text(fd, "id", 40) } }).catch(() => null);
-  redirect(`/staff/calendar?m=${text(fd, "m", 7)}`);
+  redirect(text(fd, "back", 10) === "visits" ? "/staff/visits" : `/staff/calendar?m=${text(fd, "m", 7)}`);
 }
 
 export async function checkIn(fd: FormData) {
   const me = await requireStaff();
   const shop = await getShop();
-  if (shop.geoRequired) {
+  let place = "shop";
+  let geo: string | null = null;
+  if (shop.geoRequired || can.field(me.role)) {
     const lat = Number(fd.get("lat"));
     const lng = Number(fd.get("lng"));
     const acc = Math.min(100, Math.max(0, Number(fd.get("acc")) || 0));
     if (!fd.get("lat") || !Number.isFinite(lat) || !Number.isFinite(lng)) redirect("/staff/attendance?error=nogps");
     // GPS is never exact, so give the phone's own accuracy (up to 100 m) as benefit of the doubt
-    if (metresBetween(lat, lng, shop.geoLat, shop.geoLng) - acc > shop.geoRadius) redirect("/staff/attendance?error=far");
+    if (metresBetween(lat, lng, shop.geoLat, shop.geoLng) - acc > shop.geoRadius) {
+      // field staff start their day at a customer's home; everyone else must be at the shop
+      if (!can.field(me.role)) redirect("/staff/attendance?error=far");
+      place = "field";
+      geo = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    }
   }
   const day = todayIST();
   await db.attendance.upsert({
     where: { staffId_day: { staffId: me.id, day } },
-    create: { staffId: me.id, day, checkIn: new Date() },
-    update: { checkIn: new Date(), checkOut: null, status: "present" },
+    create: { staffId: me.id, day, checkIn: new Date(), place, geo },
+    update: { checkIn: new Date(), checkOut: null, status: "present", place, geo },
   });
-  redirect("/staff/attendance");
+  redirect(can.field(me.role) ? "/staff" : "/staff/attendance");
 }
 
 export async function checkOut() {

@@ -6,7 +6,7 @@ import { can, normPhone, parseMap } from "@/lib/staff/shared";
 /** Looks a client up by phone so the order form can pre-fill the name, address and saved measurements. */
 export async function GET(req: Request) {
   const me = await getStaff();
-  if (!me || !can.orders(me.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  if (!me || !can.takeOrders(me.role)) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const phone = normPhone(new URL(req.url).searchParams.get("phone") ?? "");
   if (!phone) return NextResponse.json({ found: false });
   const c = await db.client.findUnique({ where: { phone }, select: { name: true, address: true, profile: true, _count: { select: { orders: true } } } });

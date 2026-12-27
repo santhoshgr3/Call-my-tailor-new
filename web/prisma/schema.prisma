@@ -443,7 +443,7 @@ model Staff {
   username     String         @unique
   phone        String?
   passwordHash String
-  role         String         @default("employee") // manager | frontdesk | employee  (access level)
+  role         String         @default("employee") // manager | frontdesk | field | employee  (access level)
   workRoleId   String?
   workRole     WorkRole?      @relation(fields: [workRoleId], references: [id], onDelete: SetNull)
   isActive     Boolean        @default(true)
@@ -460,6 +460,9 @@ model Staff {
   attendance   Attendance[]
   payslips     Payslip[]
   requests     LeaveRequest[]
+  ordersTaken  StaffOrder[]
+  received     Payment[]
+  visits       Appointment[]
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
 }
@@ -518,6 +521,9 @@ model StaffOrder {
   notes     String?
   discount  Int         @default(0) // rupees off the whole bill
   createdBy String
+  takenById String? // who took the order (field staff only see their own)
+  takenBy   Staff?      @relation(fields: [takenById], references: [id], onDelete: SetNull)
+  clientRef String?     @unique // made on the phone, so pressing "Create" twice can't make two orders
   lines     OrderLine[]
   payments  Payment[]
   logs      OrderLog[]
@@ -525,6 +531,7 @@ model StaffOrder {
   updatedAt DateTime    @updatedAt
 
   @@index([clientId])
+  @@index([takenById])
 }
 
 model OrderLine {
@@ -586,16 +593,21 @@ model StaffTask {
 }
 
 model Payment {
-  id        String     @id @default(cuid())
-  orderId   String
-  order     StaffOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  amount    Int
-  mode      String     @default("cash") // cash | upi | card | bank
-  note      String?
-  createdBy String
-  createdAt DateTime   @default(now())
+  id           String     @id @default(cuid())
+  orderId      String
+  order        StaffOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount       Int
+  mode         String     @default("cash") // cash | upi | card | bank
+  note         String?
+  createdBy    String
+  receivedById String? // staff member who took the money
+  receivedBy   Staff?     @relation(fields: [receivedById], references: [id], onDelete: SetNull)
+  handedOverAt DateTime? // cash collected in the field: when it reached the shop
+  handedOverTo String?
+  createdAt    DateTime   @default(now())
 
   @@index([orderId])
+  @@index([receivedById])
 }
 
 model OrderLog {
@@ -611,15 +623,23 @@ model OrderLog {
 }
 
 model Appointment {
-  id         String   @id @default(cuid())
-  clientName String
-  phone      String?
-  at         DateTime
-  note       String?
-  createdBy  String
-  createdAt  DateTime @default(now())
+  id           String   @id @default(cuid())
+  clientName   String
+  phone        String?
+  at           DateTime
+  note         String?
+  address      String?
+  bookingId    String?  @unique // the website home-visit booking this visit is for
+  assignedToId String?
+  assignedTo   Staff?   @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+  status       String   @default("planned") // planned | done | missed
+  outcome      String? // what the visitor wrote afterwards
+  orderId      String? // the order taken on this visit
+  createdBy    String
+  createdAt    DateTime @default(now())
 
   @@index([at])
+  @@index([assignedToId])
 }
 
 model Attendance {
@@ -631,6 +651,8 @@ model Attendance {
   checkOut DateTime?
   otHours  Float     @default(0)
   status   String    @default("present") // present | leave
+  place    String? // shop | field
+  geo      String? // "lat,lng" of a field check-in
 
   @@unique([staffId, day])
 }

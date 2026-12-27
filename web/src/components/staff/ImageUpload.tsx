@@ -19,6 +19,7 @@ async function shrink(file: File): Promise<Blob> {
 export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: { lineId?: string; withTitle?: boolean; label?: string }) {
   const router = useRouter();
   const ref = useRef<HTMLInputElement>(null);
+  const cam = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("Reference");
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,11 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
       if (lineId) body.set("lineId", lineId);
       if (lineId) body.set("title", kind);
       else if (title) body.set("title", title);
-      const r = await fetch("/staff/img", { method: "POST", body });
+      const r = await fetch("/staff/img", { method: "POST", body }).catch(() => null);
+      if (!r) {
+        setErr("No internet. The photo was not sent, please try again.");
+        break;
+      }
       if (!r.ok) {
         setErr((await r.json().catch(() => ({}))).error || "Upload failed");
         break;
@@ -43,6 +48,7 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
     setBusy(false);
     setTitle("");
     if (ref.current) ref.current.value = "";
+    if (cam.current) cam.current.value = "";
     router.refresh();
   }
 
@@ -55,6 +61,10 @@ export function ImageUpload({ lineId, withTitle = false, label = "Add photo" }: 
       )}
       {withTitle && <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" className="rounded border border-line px-2 py-1.5 text-sm" />}
       <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => pick(e.target.files)} />
+      {lineId && (<>
+        <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files)} />
+        <button type="button" disabled={busy} onClick={() => cam.current?.click()} className="btn-brand !px-3 !py-1.5 !text-[11px] disabled:opacity-50 lg:hidden">Take photo</button>
+      </>)}
       <button type="button" disabled={busy} onClick={() => ref.current?.click()} className="btn-outline !px-3 !py-1.5 !text-[11px] disabled:opacity-50">
         {busy ? "Uploading…" : label}
       </button>

@@ -65,7 +65,26 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
         <button className="btn-outline !py-2 !text-[12px]">Search</button>
       </form>
       <Tabs tabs={TABS} active={q ? "" : view} hrefFor={(k) => `/staff/orders?view=${k}`} />
-      <div className="overflow-x-auto rounded-xl border border-line bg-white">
+      <ul className="space-y-2 lg:hidden">
+        {!lines.length && <li className="py-8 text-center text-sm text-faint">No orders here.</li>}
+        {lines.map((l) => {
+          const d = ACTIVE_LINE.includes(l.status) ? daysLeft(l.deliveryDate) : null;
+          return (
+            <li key={l.id}>
+              <Link href={`/staff/orders/${l.orderId}`} className="block rounded-xl border border-line bg-white p-4">
+                <span className="flex items-start justify-between gap-3"><b className="min-w-0 truncate">#{l.order.number} · {l.order.client.name}</b><Pill tone={STATUS_TONE[l.status]}>{LINE_STATUS[l.status as LineStatus]}</Pill></span>
+                <span className="block text-sm text-muted">{l.name}{l.qty > 1 ? ` × ${l.qty}` : ""}{l.description ? ` – ${l.description}` : ""}</span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-faint">
+                  {showDay(l.deliveryDate)} {d && <Pill tone={d.tone}>{d.label}</Pill>}
+                  {l.rush && <Pill tone="bg-red-100 text-red-700">Rush</Pill>}{l.hold && <Pill tone="bg-slate-200 text-slate-700">Hold</Pill>}{l.isAlteration && <Pill tone="bg-amber-100 text-amber-700">Alteration</Pill>}
+                  {l.tasks.length > 0 && <span className="ml-auto">{l.tasks.filter((t) => t.status === "done").length}/{l.tasks.length} steps</span>}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-xl border border-line bg-white lg:block">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-soft text-left text-xs uppercase text-faint">
             <tr><th className="p-3">Order</th><th>Client</th><th>Product</th><th>Delivery</th><th>Days left</th><th>Progress</th><th>Status</th><th /></tr>

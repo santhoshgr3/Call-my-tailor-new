@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
 import { addPayment, addSourcing, assignTask, outsourceTask, setDiscount, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
 import { deleteImage } from "@/lib/staff/ops-actions";
+import { ClearDraft } from "@/components/staff/DraftBits";
 import { ImageUpload } from "@/components/staff/ImageUpload";
 import { balances } from "@/lib/staff/data";
 import { rupees, isoDay, showDay, showTime, daysLeft } from "@/lib/staff/format";
@@ -19,8 +20,8 @@ const TASK_TONE: Record<string, string> = {
 };
 const TASK_LABEL: Record<string, string> = { pending: "Not assigned", assigned: "Assigned", in_progress: "In progress", done: "Done" };
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string }> }) {
-  await requireStaff(can.orders);
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; new?: string }> }) {
+  const me = await requireStaff(can.orders);
   const { id } = await params;
   const sp = await searchParams;
   const o = await db.staffOrder.findUnique({
@@ -64,6 +65,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
 
   return (
     <div className="space-y-4">
+      <ClearDraft staffId={me.id} refId={o.clientRef} />
+      {sp.new && <p role="status" className="rounded-xl border border-green-300 bg-green-50 p-4 font-semibold text-green-800">Order #{o.number} is saved. Add photos below, and send the customer their order summary.</p>}
       <Notice error={sp.error} saved={sp.saved} errors={{ discount: "That discount isn't possible: it can't be more than the bill, or leave less than what is already paid.", amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">

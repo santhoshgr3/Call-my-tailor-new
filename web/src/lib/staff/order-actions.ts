@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
+import { orderHref, orderScope } from "./access";
 import { can, normPhone, parseSteps, parseMap, PAY_MODES, LINE_STATUS, FITS, toNum, toInches, fromInches } from "./shared";
 import { dayDate } from "./format";
 import { balances } from "./data";
@@ -13,6 +14,8 @@ const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").tri
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 const Payload = z.object({
+  clientRef: z.string().max(60).optional(),
+  visitId: z.string().max(40).optional(),
   name: z.string().trim().min(1).max(100),
   phone: z.string(),
   address: z.string().max(500).optional(),
@@ -82,19 +85,31 @@ async function rememberProfile(clientId: string, m: Record<string, string>, unit
 }
 
 export async function createOrder(fd: FormData) {
-  const me = await requireStaff(can.orders);
+  const me = await requireStaff(can.takeOrders);
   let p: z.infer<typeof Payload>;
   try {
     p = Payload.parse(JSON.parse(String(fd.get("payload") ?? "{}")));
   } catch {
     redirect("/staff/orders/new?error=1");
   }
+  const again = (code: string) => `/staff/orders/new?error=${code}${p.visitId ? `&visit=${encodeURIComponent(p.visitId)}` : ""}`;
+  // The same form sent twice (double tap, or a retry after the signal dropped) opens the order already made.
+  const ref = p.clientRef && /^[\w-]{16,60}$/.test(p.clientRef) ? p.clientRef : null;
+  const sentBefore = async () => (ref ? db.staffOrder.findFirst({ where: { clientRef: ref, takenById: me.id }, select: { id: true } }) : null);
+  const dup = await sentBefore();
+  if (dup) redirect(`${orderHref(me.role, dup.id)}?new=1`);
+
   const phone = normPhone(p.phone);
-  if (!phone) redirect("/staff/orders/new?error=phone");
-  if ((p.advance ?? 0) > p.lines.reduce((s, l) => s + l.price * l.qty, 0)) redirect("/staff/orders/new?error=advance");
+  if (!phone) redirect(again("phone"));
+  if ((p.advance ?? 0) > p.lines.reduce((s, l) => s + l.price * l.qty, 0)) redirect(again("advance"));
 
   const cleaned = p.lines.map((l) => cleanMeasures(l.measurements, l.unit ?? "in"));
-  if (cleaned.some((c) => c === null)) redirect("/staff/orders/new?error=measure");
+  if (cleaned.some((c) => c === null)) redirect(again("measure"));
+
+  // Taken on a visit: only the person it was given to (or the office) can use it.
+  const visit = p.visitId ? await db.appointment.findFirst({ where: { id: p.visitId, ...(can.orders(me.role) ? {} : { assignedToId: me.id }) } }) : null;
+  const visitRef = visit?.bookingId ? `home_visit:${visit.bookingId}` : null;
+  const sourceRef = visitRef && !(await db.staffOrder.findUnique({ where: { sourceRef: visitRef }, select: { id: true } })) ? visitRef : null;
 
   const client = await db.client.upsert({
     where: { phone },
@@ -106,9 +121,15 @@ export async function createOrder(fd: FormData) {
   const types = await db.productType.findMany({ where: { id: { in: typeIds } } });
   const typeById = new Map(types.map((t) => [t.id, t]));
 
+  const advance = p.advance ?? 0;
+  const advanceMode = p.advanceMode && p.advanceMode in PAY_MODES ? p.advanceMode : "cash";
   const order = await db.staffOrder.create({
     data: {
       clientId: client.id,
+      clientRef: ref,
+      sourceRef,
+      takenById: me.id,
+      ...(advance > 0 ? { payments: { create: { amount: advance, mode: advanceMode, note: "Advance", createdBy: me.name, receivedById: me.id } } } : {}),
       source: p.source || "shop",
       reference: p.reference || null,
       notes: p.notes || null,
@@ -143,9 +164,18 @@ export async function createOrder(fd: FormData) {
           };
         }),
       },
-      logs: { create: { who: me.name, action: "Order created" } },
+      logs: { create: [{ who: me.name, action: "Order created" }, ...(advance > 0 ? [{ who: me.name, action: `Advance received ₹${advance}` }] : [])] },
     },
+  }).catch(async (e) => {
+    const other = (e as { code?: string }).code === "P2002" ? await sentBefore() : null;
+    if (other) redirect(`${orderHref(me.role, other.id)}?new=1`);
+    throw e;
   });
+
+  if (visit) {
+    await db.appointment.update({ where: { id: visit.id }, data: { status: "done", orderId: order.id } });
+    if (visit.bookingId) await db.homeVisitBooking.updateMany({ where: { id: visit.bookingId, status: { in: ["new", "confirmed"] } }, data: { status: "visited" } });
+  }
 
   for (const [i, l] of p.lines.entries()) await rememberProfile(client.id, cleaned[i] ?? {}, l.unit ?? "in");
 
@@ -157,19 +187,28 @@ export async function createOrder(fd: FormData) {
     });
   }
 
-  if (p.advance && p.advance > 0) {
-    await db.payment.create({
-      data: {
-        orderId: order.id,
-        amount: p.advance,
-        mode: p.advanceMode && p.advanceMode in PAY_MODES ? p.advanceMode : "cash",
-        note: "Advance",
-        createdBy: me.name,
-      },
-    });
-    await log(order.id, me.name, `Advance received ₹${p.advance}`);
-  }
-  redirect(`/staff/orders/${order.id}`);
+  redirect(`${orderHref(me.role, order.id)}?new=1`);
+}
+
+/** Field staff correct the measurements or notes of an order they took, until the workshop starts on it. */
+export async function fixMyLine(fd: FormData) {
+  const me = await requireStaff(can.takeOrders);
+  const l = await db.orderLine.findFirst({ where: { id: text(fd, "lineId", 40), order: orderScope(me) }, include: { order: { select: { clientId: true } } } });
+  if (!l) redirect("/staff/my-orders");
+  const back = orderHref(me.role, l.orderId);
+  if (l.status !== "new") redirect(`${back}?error=started`);
+  const raw: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (k.startsWith("m_") && String(v).trim()) raw[k.slice(2).slice(0, 60)] = String(v).trim().slice(0, 40);
+  const m = cleanMeasures(raw, l.unit);
+  if (!m) redirect(`${back}?error=measure`);
+  const changed = JSON.stringify(m) !== l.measurements;
+  await db.orderLine.update({
+    where: { id: l.id },
+    data: { measurements: JSON.stringify(m), notes: text(fd, "notes", 2000) || null, ...(changed ? { measuredBy: me.name, measuredOn: new Date() } : {}) },
+  });
+  if (changed) await rememberProfile(l.order.clientId, m, l.unit);
+  await log(l.orderId, me.name, `${l.name}: ${changed ? "measurements corrected" : "notes updated"}`);
+  redirect(`${back}?saved=1`);
 }
 
 async function lineOf(id: string) {
@@ -251,15 +290,16 @@ export async function setDiscount(fd: FormData) {
 }
 
 export async function addPayment(fd: FormData) {
-  const me = await requireStaff(can.billing);
+  const me = await requireStaff(can.takeOrders);
   const orderId = text(fd, "orderId", 40);
+  if (!(await db.staffOrder.findFirst({ where: { AND: [{ id: orderId }, orderScope(me)] }, select: { id: true } }))) redirect("/staff");
   const amount = Math.round(Number(fd.get("amount")));
   const mode = text(fd, "mode", 10);
-  const back = text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : `/staff/orders/${orderId}`;
+  const back = text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : orderHref(me.role, orderId);
   const bal = (await balances([orderId])).get(orderId);
   if (!bal || !Number.isFinite(amount) || amount <= 0 || amount > bal.due) redirect(`${back}?error=amount`);
   await db.payment.create({
-    data: { orderId, amount, mode: mode in PAY_MODES ? mode : "cash", note: text(fd, "note", 200) || null, createdBy: me.name },
+    data: { orderId, amount, mode: mode in PAY_MODES ? mode : "cash", note: text(fd, "note", 200) || null, createdBy: me.name, receivedById: me.id },
   });
   await log(orderId, me.name, `Payment received ₹${amount} (${PAY_MODES[mode as keyof typeof PAY_MODES] ?? "Cash"})`);
   revalidatePath("/staff/billing");
@@ -351,6 +391,7 @@ export async function addFromWebsite(fd: FormData) {
       sourceRef: ref,
       notes,
       createdBy: me.name,
+      takenById: me.id,
       lines: { create: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })) },
       logs: { create: { who: me.name, action: `Added from ${kind === "website" ? "website order" : "home visit"}` } },
     },

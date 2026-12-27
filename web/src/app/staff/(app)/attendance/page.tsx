@@ -6,6 +6,7 @@ import { decideRequest, requestLeave } from "@/lib/staff/ops-actions";
 import { clock, todayIST } from "@/lib/staff/format";
 import { Card, inputCls } from "@/components/admin/ui";
 import { Notice, Pill, Tile } from "@/components/staff/ui";
+import { mapLink } from "@/components/staff/VisitCard";
 import { CheckInButton } from "@/components/staff/CheckInButton";
 
 const hours = (a: Date | null, b: Date | null) => (a && b ? ((b.getTime() - a.getTime()) / 3_600_000).toFixed(1) : "—");
@@ -71,7 +72,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
             <tbody>{staff.map((s) => { const r = by.get(s.id); return (
               <tr key={s.id} className="border-t border-line">
                 <td className="p-3 font-semibold">{s.name}</td><td>{s.workRole?.name ?? "—"}</td>
-                <td>{r?.status === "leave" ? <Pill tone="bg-red-100 text-red-700">Leave</Pill> : r?.checkOut ? <Pill tone="bg-green-100 text-green-700">Completed</Pill> : r?.checkIn ? <Pill tone="bg-amber-100 text-amber-700">Working</Pill> : <Pill>Not started</Pill>}</td>
+                <td>{r?.status === "leave" ? <Pill tone="bg-red-100 text-red-700">Leave</Pill> : r?.checkOut ? <Pill tone="bg-green-100 text-green-700">Completed</Pill> : r?.checkIn ? <Pill tone="bg-amber-100 text-amber-700">Working</Pill> : <Pill>Not started</Pill>} {r?.place === "field" && r.geo && <a href={mapLink(r.geo)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand">Field (map)</a>}</td>
                 <td>{clock(r?.checkIn)}</td><td>{clock(r?.checkOut)}</td><td>{hours(r?.checkIn ?? null, r?.checkOut ?? null)}</td><td>{r?.otHours ? `${r.otHours}h` : "—"}</td>
                 <td className="pr-3"><form action={toggleLeave}><input type="hidden" name="staffId" value={s.id} /><input type="hidden" name="day" value={d} /><button className="text-xs font-semibold text-brand">{r?.status === "leave" ? "Clear leave" : "Mark leave"}</button></form></td>
               </tr>); })}</tbody>

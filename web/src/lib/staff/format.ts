@@ -20,3 +20,4 @@ export function daysLeft(d: Date | null | undefined): { n: number; label: string
   if (n <= 7) return { n, label: `${n} day${n === 1 ? "" : "s"}`, tone: "bg-teal-100 text-teal-700" };
   return { n, label: `${n} days`, tone: "bg-slate-100 text-slate-600" };
 }
+export const hoursAgo = (d: Date) => (Date.now() - d.getTime()) / 3_600_000;

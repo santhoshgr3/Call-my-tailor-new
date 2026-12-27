@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, FITS, parseList, parseMap } from "@/lib/staff/shared";
+import { orderScope } from "@/lib/staff/access";
 import { showDay } from "@/lib/staff/format";
 import { PrintButton } from "@/components/staff/PrintButton";
 
@@ -11,7 +12,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
   const me = await requireStaff();
   const { id, lineId } = await params;
   const l = await db.orderLine.findFirst({
-    where: { id: lineId, orderId: id, ...(can.orders(me.role) ? {} : { tasks: { some: { assignedToId: me.id } } }) },
+    where: { id: lineId, orderId: id, ...(can.orders(me.role) ? {} : { OR: [{ tasks: { some: { assignedToId: me.id } } }, { order: orderScope(me) }] }) },
     include: { images: { select: { id: true, title: true } }, order: { include: { client: true } }, tasks: { orderBy: { seq: "asc" }, include: { assignedTo: { select: { name: true } } } } },
   });
   if (!l) notFound();

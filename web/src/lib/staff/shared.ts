@@ -2,6 +2,7 @@
 export const USER_TYPES = {
   manager: "Admin",
   frontdesk: "Front desk",
+  field: "Field staff",
   employee: "Employee",
 } as const;
 export type UserType = keyof typeof USER_TYPES;
@@ -20,7 +21,13 @@ export const ACTIVE_LINE = ["new", "current", "ready", "out"];
 
 const front = (r: string) => r === "manager" || r === "frontdesk";
 export const can = {
+  /** the whole order list, every customer */
   orders: front,
+  /** may create an order (field staff then only see the ones they took) */
+  takeOrders: (r: string) => front(r) || r === "field",
+  visits: (r: string) => front(r) || r === "field",
+  field: (r: string) => r === "field",
+  team: (r: string) => r === "manager",
   billing: front,
   assign: front,
   clients: front,

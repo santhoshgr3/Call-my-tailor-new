@@ -55,7 +55,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
                 <div>
                   <b>{t.name}</b> <span className="text-muted">· {l.name}{l.description ? ` – ${l.description}` : ""}</span>
                   <p className="text-xs text-faint">
-                    {all || can.seeContact(me.role) ? <Link href={`/staff/orders/${l.orderId}`} className="text-brand">#{l.order.number}</Link> : `#${l.order.number}`} · {l.order.client.name} · Delivery {showDay(l.deliveryDate)}
+                    {can.orders(me.role) ? <Link href={`/staff/orders/${l.orderId}`} className="text-brand">#{l.order.number}</Link> : `#${l.order.number}`} · {l.order.client.name} · Delivery {showDay(l.deliveryDate)}
                     {l.rush && <b className="ml-1 text-red-600">RUSH</b>}
                   </p>
                   {prev && <p className="text-xs text-faint">Previous step: {prev.name} — {prev.status === "done" ? "completed" : "not finished"}</p>}

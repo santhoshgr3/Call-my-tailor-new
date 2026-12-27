@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useFormStatus } from "react-dom";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import { Card, Field, inputCls } from "@/components/admin/ui";
 import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum, type StyleFeature } from "@/lib/staff/shared";
 import { MEASURE_GROUPS } from "@/lib/staff/measure-catalog";
 import { MeasurePicker } from "./MeasurePicker";
+import { newRef, removeDraft, saveDraft, useDrafts, useOnline } from "./drafts";
 
 export type TypeOpt = { id: string; name: string; gender: string; price: number; leadDays: number; measurements: string[]; styles: StyleFeature[] };
 
@@ -40,30 +41,138 @@ const blank = (key: number): Line => ({
   customizations: [], notes: "", measurements: {}, unit: "in", fit: "", body: {}, bodyNote: "", trialDate: "", other: false, sampleGiven: false, videoLink: "",
 });
 
-function Save() {
-  const { pending } = useFormStatus();
-  return (
-    <button className="btn-brand" disabled={pending}>
-      {pending ? "Saving…" : "Create order"}
-    </button>
-  );
+type Saved = { profile: Record<string, string>; on: string | null; orders: number };
+type Customer = { name: string; phone: string; address: string; reference: string; source: string; notes: string; email: string; dob: string; heardFrom: string };
+type DraftData = { c: Customer; lines: Line[]; advance: string; mode: string; saved: Saved | null; visitId?: string };
+
+/** What is already known when the order starts from a home visit. */
+export type Prefill = { visitId: string; name: string; phone: string; address: string; notes: string; saved: Saved | null; items: { title: string; qty: number; price: number }[] };
+
+const inDays = (n: number) => new Date(Date.now() + n * 864e5 + 330 * 60_000).toISOString().slice(0, 10);
+
+function fromVisit(p: Prefill, types: TypeOpt[]): Line[] {
+  if (!p.items.length) return [blank(1)];
+  return p.items.map((it, i) => {
+    const t = types.find((x) => x.name.toLowerCase() === it.title.toLowerCase());
+    return {
+      ...blank(i + 1),
+      productTypeId: t?.id ?? "",
+      other: !t,
+      name: t?.name ?? it.title,
+      qty: String(it.qty),
+      price: String(it.price || t?.price || ""),
+      deliveryDate: t ? inDays(t.leadDays) : "",
+      measurements: Object.fromEntries((t?.measurements ?? []).map((m) => [m, p.saved?.profile[m] ?? ""])),
+    };
+  });
 }
 
 export function OrderForm({
-  types, sources, modes, action,
+  types, sources, modes, action, staffId, prefill,
 }: {
+  staffId: string;
+  prefill?: Prefill;
   types: TypeOpt[];
   sources: string[];
   modes: [string, string][];
   action: (fd: FormData) => void | Promise<void>;
 }) {
-  const [c, setC] = useState({ name: "", phone: "", address: "", reference: "", source: sources[0] ?? "", notes: "", email: "", dob: "", heardFrom: "" });
-  const [lines, setLines] = useState<Line[]>([blank(1)]);
+  const emptyCustomer: Customer = { name: "", phone: "", address: "", reference: "", source: sources[0] ?? "", notes: "", email: "", dob: "", heardFrom: "" };
+  const [c, setC] = useState<Customer>(() => (prefill ? { ...emptyCustomer, name: prefill.name, phone: prefill.phone, address: prefill.address, notes: prefill.notes, source: "Home visit" } : emptyCustomer));
+  const [lines, setLines] = useState<Line[]>(() => (prefill ? fromVisit(prefill, types) : [blank(1)]));
+  const [visitId, setVisitId] = useState(prefill?.visitId);
   const [advance, setAdvance] = useState("");
   const [mode, setMode] = useState("cash");
-  const [next, setNext] = useState(2);
   const [picking, setPicking] = useState<number | null>(null);
-  const [saved, setSaved] = useState<{ profile: Record<string, string>; on: string | null; orders: number } | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(prefill?.saved ?? null);
+  const [msg, setMsg] = useState("");
+  const [busy, start] = useTransition();
+  const online = useOnline();
+  // Every order being typed has its own reference: the draft on this phone, and the server's double-send guard.
+  const ref = useRef<string | null>(null);
+  const [openRef, setOpenRef] = useState<string | null>(null);
+  const drafts = useDrafts<DraftData>(staffId).filter((d) => d.ref !== openRef);
+  const state = JSON.stringify({ c, lines, advance, mode, saved, visitId } satisfies DraftData);
+  const untouched = useRef(state);
+  const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+
+  useEffect(() => {
+    if (state === untouched.current) return;
+    const t = setTimeout(() => {
+      ref.current ??= newRef();
+      saveDraft(staffId, ref.current, JSON.parse(state));
+      setOpenRef(ref.current);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [state, staffId]);
+
+  function load(d: DraftData, r: string | null) {
+    untouched.current = JSON.stringify({ c: d.c, lines: d.lines, advance: d.advance, mode: d.mode, saved: d.saved, visitId: d.visitId });
+    ref.current = r;
+    setOpenRef(r);
+    setC(d.c);
+    setLines(d.lines);
+    setAdvance(d.advance);
+    setMode(d.mode);
+    setSaved(d.saved);
+    setVisitId(d.visitId);
+    setMsg("");
+    window.scrollTo({ top: 0 });
+  }
+  /** Keep this one on the phone and give an empty form for the next customer (works without internet). */
+  function later() {
+    ref.current ??= newRef();
+    saveDraft(staffId, ref.current, JSON.parse(state));
+    load({ c: emptyCustomer, lines: [blank(1)], advance: "", mode: "cash", saved: null }, null);
+  }
+
+  function problem(): string {
+    const d = c.phone.replace(/\D/g, "");
+    if (d.length < 10) return "Enter the customer's 10-digit mobile number.";
+    if ((Number(advance) || 0) > total) return "The advance can't be more than the total.";
+    for (const l of lines) for (const [k, v] of Object.entries(l.measurements)) {
+      if (!v.trim()) continue;
+      const n = toNum(v);
+      if (!Number.isFinite(n) || n <= 0 || n > (l.unit === "cm" ? 400 : 160)) return `${l.name}: check "${k}" (${v}). Use 40, 40.5 or 40 1/2.`;
+    }
+    return "";
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const bad = problem();
+    if (bad) return setMsg(bad);
+    ref.current ??= newRef();
+    saveDraft(staffId, ref.current, JSON.parse(state));
+    setOpenRef(ref.current);
+    if (!navigator.onLine) return setMsg("No internet. This order is kept on your phone. Press Create order again when you have signal.");
+    setMsg("");
+    const fd = new FormData();
+    fd.set("payload", JSON.stringify({ ...payload, clientRef: ref.current }));
+    start(async () => {
+      try {
+        await action(fd);
+      } catch (err) {
+        unstable_rethrow(err); // moving on to the saved order
+        setMsg("The order could not be sent. It is kept on your phone. Press Create order again; it will not be made twice.");
+      }
+    });
+  }
+
+  /** A measurement already known for this person: from an earlier visit, or another item in this order (inches). */
+  const known = (name: string, except: number) => {
+    for (const l of lines) {
+      if (l.key === except || !l.measurements[name]) continue;
+      const n = toNum(l.measurements[name]);
+      if (Number.isFinite(n) && n > 0) return l.unit === "cm" ? n / 2.54 : n;
+    }
+    const n = Number(saved?.profile[name]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const fill = (name: string, except: number, unit: "in" | "cm") => {
+    const n = known(name, except);
+    return n === null ? "" : String(fromInches(n, unit));
+  };
   const byId = useMemo(() => new Map(types.map((t) => [t.id, t])), [types]);
 
   async function lookup(phone: string) {
@@ -81,7 +190,6 @@ export function OrderForm({
     const t = byId.get(id);
     const old = byId.get(lines.find((x) => x.key === key)?.productTypeId ?? "");
     const keepFree = (cz: string[]) => cz.filter((c) => !(old?.styles ?? []).some((f) => c.startsWith(`${f.name}: `)));
-    const inDays = (n: number) => { const d = new Date(Date.now() + n * 864e5 + 330 * 60_000); return d.toISOString().slice(0, 10); };
     setLines((ls) => ls.map((l) => {
       if (l.key !== key) return l;
       if (!t) return { ...l, productTypeId: "", other: id === "__other", name: old && l.name === old.name ? "" : l.name, measurements: {}, customizations: keepFree(l.customizations) };
@@ -92,13 +200,13 @@ export function OrderForm({
         name: t.name,
         price: String(t.price || ""),
         deliveryDate: l.deliveryDate || inDays(t.leadDays),
-        measurements: Object.fromEntries(t.measurements.map((m) => [m, saved?.profile[m] ? String(fromInches(Number(saved.profile[m]), "in")) : ""])),
+        measurements: Object.fromEntries(t.measurements.map((m) => [m, fill(m, key, l.unit)])),
         customizations: keepFree(l.customizations),
       };
     }));
   };
   const applyPick = (l: Line, names: string[]) => {
-    const keep = Object.fromEntries(names.map((n) => [n, l.measurements[n] ?? (saved?.profile[n] ? String(fromInches(Number(saved.profile[n]), l.unit)) : "")]));
+    const keep = Object.fromEntries(names.map((n) => [n, l.measurements[n] ?? fill(n, l.key, l.unit)]));
     upd(l.key, { measurements: keep });
     setPicking(null);
   };
@@ -121,8 +229,9 @@ export function OrderForm({
     }));
   const total = lines.reduce((s, l) => s + (Number(l.price) || 0) * (Number(l.qty) || 0), 0);
 
-  const payload = JSON.stringify({
+  const payload = {
     ...c,
+    visitId,
     advance: Number(advance) || 0,
     advanceMode: mode,
     lines: lines.map((l) => ({
@@ -146,7 +255,7 @@ export function OrderForm({
       videoLink: l.videoLink.trim(),
       bodyNotes: [...Object.entries(l.body).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), l.bodyNote.trim()].filter(Boolean).join(" · "),
     })),
-  });
+  };
 
   const flag = (l: Line, k: "isAlteration" | "hasReference" | "sourcingRequired" | "rush", label: string) => (
     <label className="flex items-center gap-2 text-sm">
@@ -158,8 +267,24 @@ export function OrderForm({
   const groups = [["female", "Women"], ["male", "Men"], ["unisex", "Both"]] as const;
 
   return (
-    <form action={action} className="space-y-5 pb-40 sm:pb-28">
-      <input type="hidden" name="payload" value={payload} />
+    <form onSubmit={submit} className="space-y-5 pb-44 sm:pb-28">
+      {!online && <p role="status" className="rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-900">No internet right now. Keep typing: everything is saved on this phone.</p>}
+      {drafts.length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-bold text-amber-900">Not sent yet ({drafts.length})</p>
+          <ul className="mt-1 divide-y divide-amber-200">
+            {drafts.map((d) => (
+              <li key={d.ref} className="flex items-center justify-between gap-2 py-2 text-sm">
+                <span className="min-w-0 truncate"><b>{d.data.c.name || d.data.c.phone || "No name yet"}</b> · {d.data.lines.filter((l) => l.name).map((l) => l.name).join(", ") || "no items"}</span>
+                <span className="flex shrink-0 gap-2">
+                  <button type="button" onClick={() => load(d.data, d.ref)} className="rounded bg-brand px-3 py-1.5 text-xs font-bold text-white">Continue</button>
+                  <button type="button" onClick={() => { if (confirm("Delete this unfinished order from your phone?")) removeDraft(staffId, d.ref); }} className="px-1 text-xs font-semibold text-red-600">Delete</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <Card>
         <h2 className="mb-3 text-lg font-bold">Customer</h2>
@@ -341,16 +466,18 @@ export function OrderForm({
         const pl = lines.find((x) => x.key === picking);
         return pl ? <MeasurePicker chosen={Object.keys(pl.measurements)} onDone={(n) => applyPick(pl, n)} onClose={() => setPicking(null)} /> : null;
       })()}
-      <button type="button" onClick={() => { setLines((ls) => [...ls, blank(next)]); setNext(next + 1); }} className="w-full rounded-xl border-2 border-dashed border-brand/60 py-3 text-sm font-bold text-brand hover:bg-brand/5">
+      <button type="button" onClick={() => setLines((ls) => [...ls, blank(Math.max(0, ...ls.map((x) => x.key)) + 1)])} className="w-full rounded-xl border-2 border-dashed border-brand/60 py-3 text-sm font-bold text-brand hover:bg-brand/5">
         + Add another item
       </button>
 
       <Card>
         <h2 className="mb-3 text-lg font-bold">Order notes</h2>
         <textarea value={c.notes} onChange={(e) => setC({ ...c, notes: e.target.value })} rows={2} placeholder="Anything about the whole order" className={inputCls} />
+        {openRef && <p className="mt-3 text-sm text-muted">Saved on this phone. <button type="button" onClick={later} className="font-semibold text-brand">Finish later and start another customer</button></p>}
       </Card>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:left-56">
+        {msg && <p role="alert" className="mx-auto max-w-3xl px-4 pt-2 text-sm font-semibold text-brand">{msg}</p>}
         <div className="mx-auto grid max-w-3xl grid-cols-2 items-end gap-x-3 gap-y-2 px-4 py-3 sm:flex sm:flex-wrap sm:gap-x-5">
           <div className="order-1 sm:order-none">
             <p className="text-[11px] font-bold uppercase text-faint">{lines.length} item{lines.length === 1 ? "" : "s"} · Total</p>
@@ -364,7 +491,7 @@ export function OrderForm({
               {modes.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
-          <div className="order-2 justify-self-end sm:order-none sm:ml-auto"><Save /></div>
+          <div className="order-2 justify-self-end sm:order-none sm:ml-auto"><button className="btn-brand" disabled={busy || !hydrated}>{busy ? "Saving…" : "Create order"}</button></div>
         </div>
       </div>
     </form>
