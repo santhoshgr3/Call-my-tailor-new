@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can, FITS, parseList, parseMap } from "@/lib/staff/shared";
 import { orderScope } from "@/lib/staff/access";
 import { showDay } from "@/lib/staff/format";
+import { MeasureNotes } from "@/components/staff/ui";
 import { PrintButton } from "@/components/staff/PrintButton";
 
 /** The sheet a tailor works from. Office staff can open any; employees only for products they have a task on. */
@@ -52,6 +53,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
             </tbody>
           </table>
         ) : <p className="font-semibold text-red-600">No measurements recorded — do not cut.</p>}
+        <MeasureNotes notes={parseMap(l.measureNotes)} />
         {l.measuredBy && <p className="mt-1 text-xs text-muted">Taken by {l.measuredBy}{l.measuredOn ? ` on ${showDay(l.measuredOn)}` : ""}</p>}
         {l.bodyNotes && <p className="mt-3 rounded border border-amber-300 bg-amber-50 p-2"><b>Body notes:</b> {l.bodyNotes}</p>}
         {parseList(l.customizations).length > 0 && (<><h2 className="mb-1 mt-5 font-bold">Customizations</h2><ul className="list-disc pl-5">{parseList(l.customizations).map((c, i) => <li key={i}>{c}</li>)}</ul></>)}

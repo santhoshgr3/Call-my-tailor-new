@@ -10,7 +10,7 @@ import { ImageUpload } from "@/components/staff/ImageUpload";
 import { balances } from "@/lib/staff/data";
 import { rupees, isoDay, showDay, showTime, daysLeft } from "@/lib/staff/format";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
-import { Pill, STATUS_TONE, Notice } from "@/components/staff/ui";
+import { MeasureNotes, Pill, STATUS_TONE, Notice } from "@/components/staff/ui";
 
 const TASK_TONE: Record<string, string> = {
   pending: "bg-slate-100 text-slate-600",
@@ -136,6 +136,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </div>
             ) : <p className="mt-2 text-sm font-semibold text-amber-700">No measurements recorded yet — add them under Edit details.</p>}
 
+            <MeasureNotes notes={parseMap(l.measureNotes)} />
             {l.tasks.length > 0 && (
               <div className="mt-3 overflow-x-auto">
                 <p className="mb-1 text-xs font-bold uppercase text-faint">Work steps ({done}/{l.tasks.length} done)</p>
@@ -257,8 +258,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="sampleGiven" defaultChecked={l.sampleGiven} className="h-4 w-4" /> Sample garment given</label>
                 <Field label="Special instructions" className="sm:col-span-3"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
                 <p className="text-xs text-faint sm:col-span-3">If you switch the unit, retype the measurements in the new unit.</p>
-                {[...new Set([...parseList(l.productType?.measurements), ...meas.map(([k]) => k)])].map((k) => (
-                  <Field key={k} label={k} hint={MEASURE_HINTS[k]}><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /></Field>
+                {[...new Set([...parseList(l.productType?.measurements), ...meas.map(([k]) => k), ...Object.keys(parseMap(l.measureNotes))])].map((k) => (
+                  <Field key={k} label={k} hint={MEASURE_HINTS[k]}><><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /><input name={`n_${k}`} maxLength={120} defaultValue={parseMap(l.measureNotes)[k]} placeholder="Note" aria-label={`Note for ${k}`} className={`${inputCls} mt-1 !border-amber-300 !bg-amber-50`} /></></Field>
                 ))}
                 <div className="sm:col-span-3"><SubmitButton>Save changes</SubmitButton></div>
               </form>

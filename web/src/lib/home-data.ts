@@ -30,6 +30,24 @@ export type HomeData = {
 
 const PLACEHOLDER = "/img/placeholder.svg";
 
+/** What the "All" tab shows when it has no products of its own: suits, ethnic wear and kurtas in turn. */
+const ALL_MIX = ["suit-blazer", "ethnic-wear", "kurta"];
+function mixed(defs: { label: string; slug: string }[], lists: ProductCard[][]): ProductCard[] {
+  const chosen = lists.filter((_, i) => ALL_MIX.includes(defs[i].slug));
+  const from = chosen.some((l) => l.length) ? chosen : lists;
+  const seen = new Set<string>();
+  const out: ProductCard[] = [];
+  for (let n = 0; n < 10; n++) {
+    for (const list of from) {
+      const p = list[n];
+      if (!p || seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+  }
+  return out.slice(0, 15);
+}
+
 async function loadHomeData(): Promise<HomeData> {
   const site = await getSiteConfig();
 
@@ -160,7 +178,7 @@ async function loadHomeData(): Promise<HomeData> {
       excerpt: p.excerpt,
       coverImage: p.coverImage,
     })),
-    trendingTabs: trendingDefs.map((t, i) => ({ label: t.label, items: trending[i] })),
+    trendingTabs: trendingDefs.map((t, i) => ({ label: t.label, items: trending[i].length || t.label.trim().toLowerCase() !== "all" ? trending[i] : mixed(trendingDefs, trending) })),
     specThumbs: (site.specializations ?? []).map((s) => ({
       ...s,
       image:
@@ -176,7 +194,7 @@ async function loadHomeData(): Promise<HomeData> {
   };
 }
 
-export const getHomeData = unstable_cache(loadHomeData, ["home-data-v2"], {
+export const getHomeData = unstable_cache(loadHomeData, ["home-data-v3"], {
   revalidate: 120,
   tags: ["catalog", "home"],
 });

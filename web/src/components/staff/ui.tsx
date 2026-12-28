@@ -10,6 +10,18 @@ export function Tile({ label, value, sub, tone = "" }: { label: string; value: R
   );
 }
 
+/** Notes written next to single measurements, e.g. "Chest: keep loose". */
+export function MeasureNotes({ notes }: { notes: Record<string, string> }) {
+  const list = Object.entries(notes);
+  if (!list.length) return null;
+  return (
+    <div className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm">
+      <b>Measurement notes</b>
+      <ul>{list.map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>
+    </div>
+  );
+}
+
 export function Pill({ children, tone = "bg-slate-100 text-slate-600" }: { children: React.ReactNode; tone?: string }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${tone}`}>{children}</span>;
 }

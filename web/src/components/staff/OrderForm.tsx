@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Card, Field, inputCls } from "@/components/admin/ui";
 import { BODY_OPTIONS, FITS, MEASURE_HINTS, fromInches, measureGroup, toNum, type StyleFeature } from "@/lib/staff/shared";
 import { MEASURE_GROUPS } from "@/lib/staff/measure-catalog";
+import { MeasureBox } from "./MeasureBox";
 import { MeasurePicker } from "./MeasurePicker";
 import { newRef, removeDraft, saveDraft, useDrafts, useOnline } from "./drafts";
 
@@ -25,6 +26,7 @@ type Line = {
   customizations: string[];
   notes: string;
   measurements: Record<string, string>;
+  mNotes?: Record<string, string>; // a note per measuring point (missing in drafts saved before notes existed)
   unit: "in" | "cm";
   fit: string;
   body: Record<string, string>;
@@ -248,6 +250,7 @@ export function OrderForm({
       customizations: l.customizations,
       notes: l.notes,
       measurements: l.measurements,
+      measureNotes: Object.fromEntries(Object.keys(l.measurements).map((k) => [k, l.mNotes?.[k]?.trim() ?? ""]).filter(([, v]) => v)),
       unit: l.unit,
       fit: l.fit,
       trialDate: l.trialDate,
@@ -405,11 +408,9 @@ export function OrderForm({
                           const v = l.measurements[m] ?? "";
                           const bad = v.trim() !== "" && !Number.isFinite(toNum(v));
                           return (
-                            <label key={m} className="block text-xs font-semibold text-muted" title={MEASURE_HINTS[m]}>
-                              <span className="flex items-center justify-between">{m}<button type="button" aria-label={`Remove ${m}`} onClick={() => upd(l.key, { measurements: Object.fromEntries(Object.entries(l.measurements).filter(([k]) => k !== m)) })} className="px-1 text-faint hover:text-brand">×</button></span>
-                              <input value={v} onChange={(e) => upd(l.key, { measurements: { ...l.measurements, [m]: e.target.value } })} inputMode="decimal" placeholder={l.unit} aria-invalid={bad} className={`${inputCls} mt-1 ${bad ? "!border-red-500" : ""}`} />
-                              {MEASURE_HINTS[m] && <span className="mt-0.5 block text-[10px] font-normal leading-tight text-faint">{MEASURE_HINTS[m]}</span>}
-                            </label>
+                            <MeasureBox key={m} name={m} hint={MEASURE_HINTS[m]} unit={l.unit} value={v} bad={bad} note={l.mNotes?.[m] ?? ""}
+                              onValue={(x) => upd(l.key, { measurements: { ...l.measurements, [m]: x } })}
+                              onNote={(x) => upd(l.key, { mNotes: { ...l.mNotes, [m]: x } })} />
                           );
                         })}
                       </div>

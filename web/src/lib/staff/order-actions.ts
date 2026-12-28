@@ -43,6 +43,7 @@ const Payload = z.object({
         customizations: z.array(z.string().max(200)).max(30).optional(),
         notes: z.string().max(2000).optional(),
         measurements: z.record(z.string().max(60), z.string().max(40)).optional(),
+        measureNotes: z.record(z.string().max(60), z.string().max(120)).optional(),
         unit: z.enum(["in", "cm"]).optional(),
         fit: z.string().max(10).optional(),
         bodyNotes: z.string().max(300).optional(),
@@ -71,6 +72,13 @@ function cleanMeasures(m: Record<string, string> | undefined, unit: string): Rec
     out[k.slice(0, 60)] = v;
   }
   return out;
+}
+
+/** Notes typed next to each measurement in an edit form (fields named n_<point>). */
+function formNotes(fd: FormData) {
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) if (k.startsWith("n_") && String(v).trim()) out[k.slice(2, 62)] = String(v).trim().slice(0, 120);
+  return JSON.stringify(out);
 }
 
 /** Remember the client's body measurements (in inches) so the next order starts pre-filled. */
@@ -152,6 +160,7 @@ export async function createOrder(fd: FormData) {
             customizations: JSON.stringify((l.customizations ?? []).map((c) => c.trim()).filter(Boolean)),
             notes: l.notes || null,
             measurements: JSON.stringify(cleaned[idx]),
+            measureNotes: JSON.stringify(l.measureNotes ?? {}),
             unit: l.unit ?? "in",
             fit: l.fit && l.fit in FITS ? l.fit : null,
             bodyNotes: l.bodyNotes?.trim() || null,
@@ -204,7 +213,7 @@ export async function fixMyLine(fd: FormData) {
   const changed = JSON.stringify(m) !== l.measurements;
   await db.orderLine.update({
     where: { id: l.id },
-    data: { measurements: JSON.stringify(m), notes: text(fd, "notes", 2000) || null, ...(changed ? { measuredBy: me.name, measuredOn: new Date() } : {}) },
+    data: { measurements: JSON.stringify(m), measureNotes: formNotes(fd), notes: text(fd, "notes", 2000) || null, ...(changed ? { measuredBy: me.name, measuredOn: new Date() } : {}) },
   });
   if (changed) await rememberProfile(l.order.clientId, m, l.unit);
   await log(l.orderId, me.name, `${l.name}: ${changed ? "measurements corrected" : "notes updated"}`);
@@ -258,6 +267,7 @@ export async function updateLine(fd: FormData) {
       price: num("price", 10_000_000),
       deliveryDate: isoDate.safeParse(date).success ? dayDate(date) : l.deliveryDate,
       measurements: JSON.stringify(m),
+      measureNotes: formNotes(fd),
       unit,
       fit: fit in FITS ? fit : null,
       bodyNotes: text(fd, "bodyNotes", 300) || null,
