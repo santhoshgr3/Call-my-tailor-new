@@ -53,3 +53,11 @@ export function Notice({ error, saved, errors = {} }: { error?: string; saved?: 
   if (error) return <p className="mb-3 text-sm font-semibold text-brand">{errors[error] ?? "Something was missing. Please check and try again."}</p>;
   return null;
 }
+
+/** Result of "Assign automatically": value is "given-total". */
+export function Given({ value }: { value?: string }) {
+  const m = /^(\d+)-(\d+)$/.exec(value ?? "");
+  if (!m) return null;
+  const [given, total] = [Number(m[1]), Number(m[2])];
+  return <p role="status" className="rounded-xl border border-green-300 bg-green-50 p-3 text-sm font-semibold text-green-800">{given} step{given === 1 ? "" : "s"} assigned.{total > given ? ` ${total - given} left over, because no work role covers ${total - given === 1 ? "it" : "them"}.` : ""}</p>;
+}

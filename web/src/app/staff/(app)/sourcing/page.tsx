@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can } from "@/lib/staff/shared";
 import { setSourcing } from "@/lib/staff/order-actions";
-import { dayDate, todayIST, showDay, daysLeft } from "@/lib/staff/format";
+import { showDay, daysLeft } from "@/lib/staff/format";
 import { Pill, Tabs } from "@/components/staff/ui";
 
 const TONE: Record<string, string> = { needed: "bg-red-100 text-red-700", ordered: "bg-amber-100 text-amber-700", received: "bg-green-100 text-green-700" };
@@ -17,7 +17,6 @@ export default async function Sourcing({ searchParams }: { searchParams: Promise
     take: 200,
     include: { vendor: true, line: { include: { order: { include: { client: true } } } } },
   });
-  void dayDate; void todayIST;
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-brand-dark">Sourcing</h1>

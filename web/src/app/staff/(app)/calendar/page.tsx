@@ -3,7 +3,8 @@ import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE } from "@/lib/staff/shared";
 import { addAppointment, deleteAppointment } from "@/lib/staff/misc-actions";
-import { dayDate, todayIST } from "@/lib/staff/format";
+import { todayIST } from "@/lib/staff/format";
+import { ConfirmButton } from "@/components/staff/ConfirmButton";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string; error?: string }> }) {
@@ -23,7 +24,6 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const byDay = (n: number) => `${m}-${String(n).padStart(2, "0")}`;
   const tz = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
   const today = todayIST();
-  void dayDate;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -64,11 +64,11 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           </form>
         </Card>
         <Card>
-          <h2 className="mb-3 font-bold">This month's appointments</h2>
+          <h2 className="mb-3 font-bold">This month&apos;s appointments</h2>
           {!appts.length && <p className="text-sm text-faint">None.</p>}
           <ul className="space-y-2 text-sm">{appts.map((a) => (
             <li key={a.id} className="flex items-start justify-between gap-2"><span><b>{a.clientName}</b>{a.phone ? ` · ${a.phone}` : ""}<span className="block text-xs text-faint">{a.at.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}{a.note ? ` · ${a.note}` : ""}</span></span>
-              <form action={deleteAppointment}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="m" value={m} /><button className="text-xs text-faint hover:text-brand">Delete</button></form></li>
+              <form action={deleteAppointment}><input type="hidden" name="id" value={a.id} /><input type="hidden" name="m" value={m} /><ConfirmButton ask={`Delete the appointment with ${a.clientName}?`}>Delete</ConfirmButton></form></li>
           ))}</ul>
         </Card>
       </div>

@@ -2,9 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { hashPassword, verifyPassword, requireAdmin, getCurrentUser } from "@/lib/auth";
-import { createStaffSession, destroyStaffSession, getStaff } from "./auth";
-import { can, isUserType, normPhone } from "./shared";
+import { hashPassword, verifyPassword, requireAdmin } from "@/lib/auth";
+import { createStaffSession, destroyStaffSession } from "./auth";
+import { teamManager } from "./access";
+import { homeFor, isUserType, normPhone } from "./shared";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
 const username = (fd: FormData) => text(fd, "username", 40).toLowerCase().replace(/\s+/g, "");
@@ -25,7 +26,7 @@ export async function login(fd: FormData) {
   }
   await db.staff.update({ where: { id: s.id }, data: { failedLogins: 0, lockedUntil: null } });
   await createStaffSession(s.id);
-  redirect("/staff");
+  redirect(homeFor(s.role));
 }
 
 export async function logout() {
@@ -48,58 +49,59 @@ export async function createFirstManager(fd: FormData) {
   redirect("/staff");
 }
 
-/** Accounts can be managed by a staff manager (in /staff/employees) or by the website admin (in /admin/staff). */
-async function teamManager(fd: FormData) {
-  const back = text(fd, "back", 20) === "admin" ? "/admin/staff" : "/staff/employees";
-  const staff = await getStaff();
-  if (staff && can.employees(staff.role)) return { selfId: staff.id as string | null, back };
-  const user = await getCurrentUser();
-  if (user?.role === "admin") return { selfId: null, back: "/admin/staff" };
-  redirect("/staff/login");
+const backTo = (fd: FormData) => (text(fd, "back", 20) === "admin" ? "/admin/staff" : "/staff/employees");
+
+/** The ticked work roles that really exist: the first is the main one, the rest are extra. */
+async function pickedRoles(fd: FormData) {
+  const asked = [...new Set(fd.getAll("roles").map((v) => String(v).slice(0, 40)))].slice(0, 30);
+  const found = asked.length ? await db.workRole.findMany({ where: { id: { in: asked } }, select: { id: true } }) : [];
+  const ids = asked.filter((id) => found.some((r) => r.id === id));
+  return { workRoleId: ids[0] ?? null, extraRoles: JSON.stringify(ids.slice(1)) };
 }
 
-async function validWorkRole(id: string) {
-  if (!id) return null;
-  return (await db.workRole.findUnique({ where: { id }, select: { id: true } }))?.id ?? null;
-}
+type Result = Promise<{ error: string } | void>;
 
-export async function addStaff(fd: FormData) {
-  const { back } = await teamManager(fd);
+export async function addStaff(fd: FormData): Result {
+  await teamManager();
   const name = text(fd, "name", 80);
   const user = username(fd);
   const role = text(fd, "role", 20);
+  const phone = text(fd, "phone", 20);
   const pw = String(fd.get("password") ?? "");
-  if (!name || user.length < 3 || pw.length < 8 || !isUserType(role)) redirect(`${back}?error=invalid`);
-  if (await db.staff.findUnique({ where: { username: user } })) redirect(`${back}?error=taken`);
+  if (!name) return { error: "Type the person's name." };
+  if (user.length < 3) return { error: "The username needs at least 3 letters." };
+  if (pw.length < 8) return { error: "The password needs at least 8 characters." };
+  if (phone && !normPhone(phone)) return { error: "The mobile number needs 10 digits." };
+  if (!isUserType(role)) return { error: "Choose what they can open in the app." };
+  if (await db.staff.findUnique({ where: { username: user } })) return { error: `The username “${user}” is already used. Try another.` };
   await db.staff.create({
-    data: {
-      name,
-      username: user,
-      role,
-      phone: normPhone(text(fd, "phone", 20)) || null,
-      workRoleId: await validWorkRole(text(fd, "workRoleId", 40)),
-      passwordHash: await hashPassword(pw),
-    },
+    data: { name, username: user, role, phone: normPhone(phone) || null, ...(await pickedRoles(fd)), passwordHash: await hashPassword(pw) },
   });
-  redirect(`${back}?saved=1&created=${encodeURIComponent(user)}`);
+  redirect(`${backTo(fd)}?created=${encodeURIComponent(user)}`);
 }
 
-export async function updateStaff(fd: FormData) {
-  const { selfId, back } = await teamManager(fd);
+export async function updateStaff(fd: FormData): Result {
+  const { selfId } = await teamManager();
   const id = text(fd, "id", 40);
+  const name = text(fd, "name", 80);
   const role = text(fd, "role", 20);
+  const phone = text(fd, "phone", 20);
   const pw = String(fd.get("password") ?? "");
-  if (!isUserType(role) || (pw && pw.length < 8)) redirect(`${back}?error=invalid`);
+  if (!name) return { error: "Type the person's name." };
+  if (pw && pw.length < 8) return { error: "The new password needs at least 8 characters." };
+  if (phone && !normPhone(phone)) return { error: "The mobile number needs 10 digits." };
+  if (!isUserType(role)) return { error: "Choose what they can open in the app." };
+  if (!(await db.staff.findUnique({ where: { id }, select: { id: true } }))) return { error: "This person is no longer in the list. Refresh the page." };
   const self = id === selfId; // a manager can't lock themselves out
   await db.staff.update({
     where: { id },
     data: {
-      name: text(fd, "name", 80) || undefined,
-      phone: normPhone(text(fd, "phone", 20)) || null,
-      workRoleId: await validWorkRole(text(fd, "workRoleId", 40)),
+      name,
+      phone: normPhone(phone) || null,
+      ...(await pickedRoles(fd)),
       ...(self ? {} : { role, isActive: fd.get("isActive") === "on" }),
       ...(pw ? { passwordHash: await hashPassword(pw), failedLogins: 0, lockedUntil: null } : {}),
     },
   });
-  redirect(`${back}?saved=1`);
+  redirect(`${backTo(fd)}?saved=1`);
 }

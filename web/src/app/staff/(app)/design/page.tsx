@@ -3,6 +3,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can } from "@/lib/staff/shared";
 import { deleteImage } from "@/lib/staff/ops-actions";
 import { showDay } from "@/lib/staff/format";
+import { ConfirmButton } from "@/components/staff/ConfirmButton";
 import { ImageUpload } from "@/components/staff/ImageUpload";
 
 /** Design Board: inspiration photos the team pins, not tied to any order. */
@@ -23,7 +24,7 @@ export default async function DesignBoard() {
             <img src={`/staff/img/${p.id}`} alt={p.title ?? "Design"} loading="lazy" className="w-full" />
             <figcaption className="flex items-start justify-between gap-2 p-2 text-xs">
               <span><b className="block text-ink">{p.title ?? "Untitled"}</b><span className="text-faint">{p.createdBy} · {showDay(p.createdAt)}</span></span>
-              <form action={deleteImage}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value="/staff/design" /><button className="text-faint hover:text-brand">Delete</button></form>
+              <form action={deleteImage}><input type="hidden" name="id" value={p.id} /><input type="hidden" name="back" value="/staff/design" /><ConfirmButton ask="Delete this photo? This cannot be undone.">Delete</ConfirmButton></form>
             </figcaption>
           </figure>
         ))}

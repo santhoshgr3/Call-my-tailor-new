@@ -3,14 +3,16 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
-import { addPayment, addSourcing, assignTask, outsourceTask, setDiscount, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
+import { addLine, addPayment, addSourcing, assignTask, autoAssign, linkProduct, outsourceTask, setDiscount, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
 import { deleteImage } from "@/lib/staff/ops-actions";
+import { ConfirmButton } from "@/components/staff/ConfirmButton";
+import { getWorkers, whoCan } from "@/lib/staff/roles";
 import { ClearDraft } from "@/components/staff/DraftBits";
 import { ImageUpload } from "@/components/staff/ImageUpload";
 import { balances } from "@/lib/staff/data";
 import { rupees, isoDay, showDay, showTime, daysLeft } from "@/lib/staff/format";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
-import { MeasureNotes, Pill, STATUS_TONE, Notice } from "@/components/staff/ui";
+import { Given, MeasureNotes, Pill, STATUS_TONE, Notice } from "@/components/staff/ui";
 
 const TASK_TONE: Record<string, string> = {
   pending: "bg-slate-100 text-slate-600",
@@ -20,11 +22,11 @@ const TASK_TONE: Record<string, string> = {
 };
 const TASK_LABEL: Record<string, string> = { pending: "Not assigned", assigned: "Assigned", in_progress: "In progress", done: "Done" };
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; new?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; error?: string; new?: string; given?: string }> }) {
   const me = await requireStaff(can.orders);
   const { id } = await params;
   const sp = await searchParams;
-  const o = await db.staffOrder.findUnique({
+  const [o, vendors, staff, types, bal] = await Promise.all([db.staffOrder.findUnique({
     where: { id },
     include: {
       client: true,
@@ -32,11 +34,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       payments: { orderBy: { createdAt: "desc" } },
       logs: { orderBy: { createdAt: "desc" }, take: 60 },
     },
-  });
+  }),
+    db.vendor.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    getWorkers(),
+    db.productType.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, price: true } }),
+    balances([id]),
+  ]);
   if (!o) notFound();
-  const vendors = await db.vendor.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  const staff = await db.staff.findMany({ where: { isActive: true }, select: { id: true, name: true, workRole: { select: { name: true, tasks: true } } }, orderBy: { name: "asc" } });
-  const b = (await balances([o.id])).get(o.id) ?? { total: 0, paid: 0, due: 0 };
+  const b = bal.get(o.id) ?? { total: 0, paid: 0, due: 0 };
   const back = `/staff/orders/${o.id}`;
 
   const share = encodeURIComponent(
@@ -55,11 +60,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     ...(b.due > 0 ? ([["Payment reminder", `${hi}a gentle reminder: ${rupees(b.due)} is pending for order #${o.number}. You can pay by UPI/cash at the shop. Thank you!`]] as [string, string][]) : []),
   ];
 
-  const Act = ({ lineId, act, label, tone = "btn-outline" }: { lineId: string; act: string; label: string; tone?: string }) => (
+  const Act = ({ lineId, act, label, tone = "btn-outline", ask }: { lineId: string; act: string; label: string; tone?: string; ask?: string }) => (
     <form action={setLine}>
       <input type="hidden" name="lineId" value={lineId} />
       <input type="hidden" name="act" value={act} />
-      <button className={`${tone} !px-2.5 !py-1 !text-[11px]`}>{label}</button>
+      {ask ? <ConfirmButton ask={ask} className={`${tone} !px-2.5 !py-1 !text-[11px]`}>{label}</ConfirmButton> : <SubmitButton className={`${tone} !px-2.5 !py-1 !text-[11px]`}>{label}</SubmitButton>}
     </form>
   );
 
@@ -67,7 +72,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
     <div className="space-y-4">
       <ClearDraft staffId={me.id} refId={o.clientRef} />
       {sp.new && <p role="status" className="rounded-xl border border-green-300 bg-green-50 p-4 font-semibold text-green-800">Order #{o.number} is saved. Add photos below, and send the customer their order summary.</p>}
-      <Notice error={sp.error} saved={sp.saved} errors={{ discount: "That discount isn't possible: it can't be more than the bill, or leave less than what is already paid.", amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
+      <Notice error={sp.error} saved={sp.saved} errors={{ wait: "The previous step has to be finished first.", item: "Choose a product, or type a name and a price.", noworker: "Nobody's work role covers these steps yet. Choose work roles under Employees, then try again.", nothing: "Every step already has someone, or the item is on hold.", discount: "That discount isn't possible: it can't be more than the bill, or leave less than what is already paid.", amount: "The payment can't be more than the balance.", measure: "A measurement was not a number (use 40, 40.5 or 40 1/2)." }} />
+      <Given value={sp.given} />
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -137,63 +143,70 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             ) : <p className="mt-2 text-sm font-semibold text-amber-700">No measurements recorded yet — add them under Edit details.</p>}
 
             <MeasureNotes notes={parseMap(l.measureNotes)} />
+            {!l.productType && ["new", "current"].includes(l.status) && types.length > 0 && (
+              <form action={linkProduct} className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
+                <input type="hidden" name="lineId" value={l.id} />
+                <span className="font-semibold text-amber-900">Which product is this? It adds the measurements{l.tasks.length ? "" : " and work steps"}.</span>
+                <select name="productTypeId" required aria-label={`Product for ${l.name}`} className="rounded border border-line bg-white px-2 py-1.5 text-sm"><option value="">Choose…</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+                <SubmitButton className="btn-brand !px-3 !py-1.5 !text-[11px]">Set up</SubmitButton>
+              </form>
+            )}
             {l.tasks.length > 0 && (
-              <div className="mt-3 overflow-x-auto">
-                <p className="mb-1 text-xs font-bold uppercase text-faint">Work steps ({done}/{l.tasks.length} done)</p>
-                <table className="w-full min-w-[520px] text-sm">
-                  <tbody>
-                    {l.tasks.map((t, i) => {
-                      const waiting = l.tasks.slice(0, i).some((x) => x.status !== "done");
-                      const choices = staff.filter((s) => parseList(s.workRole?.tasks).includes(t.name));
-                      const list = choices.length ? choices : staff;
-                      return (
-                        <tr key={t.id} className="border-t border-line">
-                          <td className="py-2 pr-2 font-semibold">{t.seq}. {t.name}</td>
-                          <td className="pr-2"><Pill tone={TASK_TONE[t.status]}>{TASK_LABEL[t.status]}</Pill></td>
-                          <td className="pr-2">
-                            {t.status === "done" ? <span className="text-muted">{t.assignedTo?.name ?? t.vendor?.name}</span> : (<>
-                              {t.vendor && <p className="mb-1 text-xs font-semibold text-violet-700">Outsourced to {t.vendor.name}{t.dueOn ? ` · back by ${showDay(t.dueOn)}` : ""}</p>}
-                              <form action={assignTask} className="flex gap-1">
-                                <input type="hidden" name="taskId" value={t.id} />
-                                <input type="hidden" name="back" value={back} />
-                                <select name="staffId" defaultValue={t.assignedToId ?? ""} className="rounded border border-line px-1.5 py-1 text-xs">
-                                  <option value="">Unassigned</option>
-                                  {list.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                                </select>
-                                <button className="btn-outline !px-2 !py-1 !text-[11px]">Set</button>
-                              </form>
-                              {vendors.length > 0 && (
-                                <form action={outsourceTask} className="mt-1 flex gap-1">
-                                  <input type="hidden" name="taskId" value={t.id} />
-                                  <input type="hidden" name="back" value={back} />
-                                  <select name="vendorId" defaultValue={t.vendorId ?? ""} className="rounded border border-line px-1.5 py-1 text-xs"><option value="">Outsource to…</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
-                                  <input type="date" name="dueOn" defaultValue={isoDay(t.dueOn)} className="rounded border border-line px-1.5 py-1 text-xs" aria-label="Back by" />
-                                  <button className="btn-outline !px-2 !py-1 !text-[11px]">Go</button>
-                                </form>
-                              )}
-                            </>)}
-                          </td>
-                          <td className="text-right">
-                            <form action={taskAction} className="inline-flex gap-1">
+              <div className="mt-3">
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase text-faint">Work steps ({done}/{l.tasks.length} done)</p>
+                  {["new", "current"].includes(l.status) && l.tasks.some((t) => t.status === "pending") && <form action={autoAssign}><input type="hidden" name="lineId" value={l.id} /><input type="hidden" name="back" value={back} /><SubmitButton className="text-xs font-bold text-brand">Assign automatically</SubmitButton></form>}
+                </div>
+                <ul className="divide-y divide-line border-y border-line text-sm">
+                  {l.tasks.map((t, i) => {
+                    const waiting = l.tasks.slice(0, i).some((x) => x.status !== "done");
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
+                        <span className="flex w-full items-center justify-between gap-2 sm:w-52"><b>{t.seq}. {t.name}</b><Pill tone={TASK_TONE[t.status]}>{TASK_LABEL[t.status]}</Pill></span>
+                        {t.status === "done" ? <span className="flex-1 text-muted">{t.assignedTo?.name ?? t.vendor?.name}</span> : (
+                          <div className="min-w-0 flex-1">
+                            {t.vendor && <p className="mb-1 text-xs font-semibold text-violet-700">Outsourced to {t.vendor.name}{t.dueOn ? ` · back by ${showDay(t.dueOn)}` : ""}</p>}
+                            <form action={assignTask} className="flex gap-1.5">
                               <input type="hidden" name="taskId" value={t.id} />
                               <input type="hidden" name="back" value={back} />
-                              {t.status === "done" ? (
-                                <button name="act" value="reopen" className="text-xs text-faint hover:text-brand">Reopen</button>
-                              ) : waiting ? (
-                                <span className="text-xs text-faint">Waiting for previous step</span>
-                              ) : (
-                                <>
-                                  {t.status !== "in_progress" && <button name="act" value="start" className="btn-outline !px-2 !py-1 !text-[11px]">Start</button>}
-                                  <button name="act" value="done" className="btn-brand !px-2 !py-1 !text-[11px]">Done</button>
-                                </>
-                              )}
+                              <select name="staffId" defaultValue={t.assignedToId ?? ""} aria-label={`Who does ${t.name}`} className="min-w-0 flex-1 rounded border border-line bg-white px-2 py-1.5 text-sm sm:max-w-44">
+                                <option value="">Unassigned</option>
+                                {whoCan(staff, t.name).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                              </select>
+                              <SubmitButton className="btn-outline !px-3 !py-1 !text-[11px]">Set</SubmitButton>
                             </form>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            {vendors.length > 0 && (
+                              <details className="mt-1">
+                                <summary className="cursor-pointer text-xs text-faint">Send to an outside workshop</summary>
+                                <form action={outsourceTask} className="mt-1 flex flex-wrap gap-1.5">
+                                  <input type="hidden" name="taskId" value={t.id} />
+                                  <input type="hidden" name="back" value={back} />
+                                  <select name="vendorId" defaultValue={t.vendorId ?? ""} aria-label="Outside workshop" className="min-w-0 rounded border border-line bg-white px-2 py-1.5 text-sm"><option value="">Nobody</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+                                  <input type="date" name="dueOn" defaultValue={isoDay(t.dueOn)} className="rounded border border-line px-2 py-1.5 text-sm" aria-label="Back by" />
+                                  <SubmitButton className="btn-outline !px-3 !py-1 !text-[11px]">Send</SubmitButton>
+                                </form>
+                              </details>
+                            )}
+                          </div>
+                        )}
+                        <form action={taskAction} className="ml-auto flex gap-1.5">
+                          <input type="hidden" name="taskId" value={t.id} />
+                          <input type="hidden" name="back" value={back} />
+                          {t.status === "done" ? (
+                            <button name="act" value="reopen" className="text-xs font-semibold text-faint hover:text-brand">Reopen step</button>
+                          ) : waiting ? (
+                            <span className="text-xs text-faint">Waiting for previous step</span>
+                          ) : (
+                            <>
+                              {t.status !== "in_progress" && <button name="act" value="start" className="btn-outline !px-3 !py-1 !text-[11px]">Start</button>}
+                              <button name="act" value="done" className="btn-brand !px-3 !py-1 !text-[11px]">Done</button>
+                            </>
+                          )}
+                        </form>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
 
@@ -205,7 +218,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               {["new", "current"].includes(l.status) && <Act lineId={l.id} act="ready" label="Mark ready" />}
               {l.status === "ready" && <Act lineId={l.id} act="out" label="Out for delivery" />}
               {["ready", "out"].includes(l.status) && <Act lineId={l.id} act="delivered" label="Delivered" tone="btn-brand" />}
-              {l.status !== "cancelled" && l.status !== "delivered" && <Act lineId={l.id} act="cancelled" label="Cancel" />}
+              {l.status !== "cancelled" && l.status !== "delivered" && <Act lineId={l.id} act="cancelled" label="Cancel item" ask={`Cancel ${l.name}? It comes off the bill. You can reopen it later.`} />}
               {["cancelled", "delivered"].includes(l.status) && <Act lineId={l.id} act="current" label="Reopen" />}
             </div>
 
@@ -217,7 +230,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <a href={`/staff/img/${im.id}`} target="_blank" rel="noreferrer"><img src={`/staff/img/${im.id}`} alt={im.title || "Reference"} className="h-20 w-20 rounded-lg border border-line object-cover" /></a>
                     <span className="block text-center text-[10px] font-semibold text-muted">{im.title || "Reference"}</span>
-                    <form action={deleteImage} className="absolute right-0.5 top-0.5"><input type="hidden" name="id" value={im.id} /><input type="hidden" name="back" value={back} /><button aria-label="Delete photo" className="rounded-full bg-white/90 px-1.5 text-xs font-bold text-brand">×</button></form>
+                    <form action={deleteImage} className="absolute right-0.5 top-0.5"><input type="hidden" name="id" value={im.id} /><input type="hidden" name="back" value={back} /><ConfirmButton ask="Delete this photo? This cannot be undone." aria-label="Delete photo" className="rounded-full bg-white/90 px-1.5 text-xs font-bold text-brand">×</ConfirmButton></form>
                   </div>
                 ))}
                 <ImageUpload lineId={l.id} />
@@ -268,6 +281,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         );
       })}
 
+      <details key={o.lines.length} className="rounded-lg border border-dashed border-brand bg-white p-4">
+        <summary className="cursor-pointer list-none text-sm font-bold text-brand">+ Add another item to this order</summary>
+        <form action={addLine} className="mt-3 grid gap-3 sm:grid-cols-4">
+          <input type="hidden" name="orderId" value={o.id} />
+          <Field label="Product" className="sm:col-span-2"><select name="productTypeId" className={inputCls}><option value="">Other (type the name)</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.price ? ` · ${rupees(t.price)}` : ""}</option>)}</select></Field>
+          <Field label="Name" hint="Only if it is not in the list" className="sm:col-span-2"><input name="name" maxLength={100} className={inputCls} /></Field>
+          <Field label="Quantity"><input name="qty" type="number" min={1} defaultValue={1} className={inputCls} /></Field>
+          <Field label="Price each (₹)" hint="Empty = the product's price"><input name="price" type="number" min={0} inputMode="numeric" className={inputCls} /></Field>
+          <Field label="Delivery date" hint="Empty = the product's usual days"><input name="deliveryDate" type="date" className={inputCls} /></Field>
+          <div className="flex items-start sm:pt-5"><SubmitButton>Add item</SubmitButton></div>
+        </form>
+      </details>
+
       <Card>
         <h2 className="mb-2 font-bold">Payments</h2>
         <p className="text-sm">Total <b>{rupees(b.total)}</b> · Paid <b className="text-green-700">{rupees(b.paid)}</b> · Balance <b className={b.due ? "text-brand" : ""}>{rupees(b.due)}</b></p>
@@ -281,7 +307,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <Field label="Discount on the whole bill (₹)"><input name="discount" type="number" min={0} defaultValue={o.discount} className={`${inputCls} w-44`} /></Field>
           <SubmitButton className="btn-outline !py-1.5 !text-[11px]">Set discount</SubmitButton>
         </form>
-        {b.due > 0 && true && (
+        {b.due > 0 && (
           <form action={addPayment} className="mt-3 grid gap-3 sm:grid-cols-4">
             <input type="hidden" name="orderId" value={o.id} />
             <Field label="Amount (₹)"><input name="amount" type="number" min={1} max={b.due} defaultValue={b.due} required className={inputCls} /></Field>

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { db } from "@/lib/db";
+import { homeFor } from "./shared";
 
 const COOKIE = "cmt_staff";
 
@@ -53,6 +54,6 @@ export async function getStaff() {
 export async function requireStaff(allowed?: (role: string) => boolean) {
   const s = await getStaff();
   if (!s) redirect("/staff/login");
-  if (allowed && !allowed(s.role)) redirect("/staff");
+  if (allowed && !allowed(s.role)) redirect(homeFor(s.role));
   return s;
 }

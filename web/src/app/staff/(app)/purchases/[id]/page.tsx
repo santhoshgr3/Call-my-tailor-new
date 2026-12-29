@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can, PAY_MODES } from "@/lib/staff/shared";
 import { cancelPurchase, payPurchase, receivePurchase } from "@/lib/staff/ops-actions";
 import { rupees, showDay, showTime } from "@/lib/staff/format";
+import { ConfirmButton } from "@/components/staff/ConfirmButton";
 import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 import { Notice, Pill } from "@/components/staff/ui";
 import { PrintButton } from "@/components/staff/PrintButton";
@@ -38,8 +39,8 @@ export default async function PurchasePage({ params, searchParams }: { params: P
         <p className="mt-3 text-right text-sm">Total <b>{rupees(total)}</b> · Paid <b className="text-green-700">{rupees(paid)}</b> · Due <b className={due ? "text-brand" : ""}>{rupees(due)}</b></p>
         {po.status === "ordered" && (
           <div className="mt-3 flex gap-2 print:hidden">
-            <form action={receivePurchase}><input type="hidden" name="id" value={po.id} /><button className="btn-brand !py-1.5 !text-[11px]">Mark received (adds to stock)</button></form>
-            <form action={cancelPurchase}><input type="hidden" name="id" value={po.id} /><button className="btn-outline !py-1.5 !text-[11px]">Cancel order</button></form>
+            <form action={receivePurchase}><input type="hidden" name="id" value={po.id} /><SubmitButton className="btn-brand !py-1.5 !text-[11px]">Mark received (adds to stock)</SubmitButton></form>
+            <form action={cancelPurchase}><input type="hidden" name="id" value={po.id} /><ConfirmButton ask="Cancel this purchase order? This cannot be undone." className="btn-outline !py-1.5 !text-[11px]">Cancel order</ConfirmButton></form>
           </div>
         )}
       </Card>

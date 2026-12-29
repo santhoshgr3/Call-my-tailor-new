@@ -3,12 +3,14 @@
 import { useRef, useState } from "react";
 
 /** Asks the phone for its location, then submits the check-in with it. The server checks the distance. */
-export function CheckInButton({ action, label }: { action: (fd: FormData) => void | Promise<void>; label: string }) {
+export function CheckInButton({ action, label, optional }: { action: (fd: FormData) => void | Promise<void>; label: string; optional?: boolean }) {
   const form = useRef<HTMLFormElement>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   function go() {
+    // the shop switched the location rule off, so don't ask for it
+    if (optional) { setBusy(true); return form.current!.requestSubmit(); }
     if (!navigator.geolocation) return setMsg("This browser cannot share its location.");
     setBusy(true);
     setMsg("Finding your location...");

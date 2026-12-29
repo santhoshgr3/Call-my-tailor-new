@@ -5,6 +5,7 @@ import { requireStaff } from "@/lib/staff/auth";
 import { can, ACTIVE_LINE } from "@/lib/staff/shared";
 import { balances } from "@/lib/staff/data";
 import { dayDate, todayIST, showDay, daysLeft } from "@/lib/staff/format";
+import { inputCls } from "@/components/admin/ui";
 import { Tile, Pill } from "@/components/staff/ui";
 import { FieldHome } from "@/components/staff/FieldHome";
 import { DraftNotice } from "@/components/staff/DraftBits";
@@ -19,7 +20,7 @@ export default async function Dashboard() {
   const monthStart = dayDate(todayIST().slice(0, 7) + "-01");
   const open = { status: { in: ACTIVE_LINE } };
 
-  const [trialsSoon, readyList, sourceDue, outDue, totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday, waiting, noOne] = await Promise.all([
+  const [trialsSoon, readyList, sourceDue, outDue, totalLines, newThisMonth, pendingDeliveries, dueToday, overdue, dueSoon, due, bal, apptToday, waiting, freeTasks, noOne] = await Promise.all([
     db.orderLine.findMany({ where: { ...open, trialDate: { gte: today, lte: in5 } }, orderBy: { trialDate: "asc" }, take: 6, include: { order: { include: { client: true } } } }),
     db.orderLine.findMany({ where: { status: "ready" }, orderBy: { createdAt: "asc" }, take: 6, include: { order: { include: { client: true } } } }),
     db.sourcingItem.findMany({ where: { status: { not: "received" }, dueOn: { lte: in5 } }, orderBy: { dueOn: "asc" }, take: 6, include: { line: { select: { orderId: true, order: { select: { number: true } } } } } }),
@@ -34,6 +35,7 @@ export default async function Dashboard() {
     balances(),
     db.appointment.count({ where: { at: { gte: new Date(`${todayIST()}T00:00:00+05:30`), lt: new Date(`${todayIST(1)}T00:00:00+05:30`) } } }),
     bookingsWaiting(),
+    db.staffTask.count({ where: { assignedToId: null, vendorId: null, status: "pending", line: { status: { in: ["new", "current"] } } } }),
     db.appointment.count({ where: { status: "planned", assignedToId: null, address: { not: null } } }),
   ]);
   const unassigned = waiting.length + noOne;
@@ -43,15 +45,19 @@ export default async function Dashboard() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-brand-dark">Dashboard</h1>
       <DraftNotice staffId={me.id} />
+      <form action="/staff/orders" className="flex gap-2">
+        <input name="q" type="search" placeholder="Find an order: name, phone or order number" aria-label="Find an order" className={inputCls} />
+        <button className="btn-outline !py-2 !text-[12px]">Search</button>
+      </form>
       {unassigned > 0 && (
         <Link href="/staff/visits" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900">
           <span>{unassigned} home visit{unassigned === 1 ? "" : "s"} with nobody assigned</span><span className="shrink-0 text-brand">Assign</span>
         </Link>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Total products" value={totalLines} sub={`${newThisMonth} this month`} />
-        <Tile label="Pending deliveries" value={pendingDeliveries} sub={`${dueToday} today`} />
-        <Tile label="Pending bills" value={pendingBills} sub={pendingBills ? "Needs attention" : "All clear"} />
+        <Link href="/staff/orders"><Tile label="Items ordered" value={totalLines} sub={`${newThisMonth} this month`} /></Link>
+        <Link href="/staff/tasks?v=free"><Tile label="Work with nobody assigned" value={freeTasks} sub={`${pendingDeliveries} items still to deliver`} tone={freeTasks ? "!border-amber-300 !bg-amber-50" : ""} /></Link>
+        <Link href="/staff/billing"><Tile label="Pending bills" value={pendingBills} sub={pendingBills ? "Needs attention" : "All clear"} /></Link>
         <Link href="/staff/visits"><Tile label="Visits &amp; appointments" value={apptToday} sub="Today's schedule" /></Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_260px]">

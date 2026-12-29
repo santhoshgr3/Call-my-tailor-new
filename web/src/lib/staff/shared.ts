@@ -6,6 +6,12 @@ export const USER_TYPES = {
   employee: "Employee",
 } as const;
 export type UserType = keyof typeof USER_TYPES;
+export const ACCESS_HELP: Record<UserType, string> = {
+  manager: "Everything, including employees, pay and settings",
+  frontdesk: "All orders, clients, billing and calendar",
+  field: "Home visits, taking orders on the phone, only their own orders",
+  employee: "Only the work given to them",
+};
 export const isUserType = (v: string): v is UserType => Object.hasOwn(USER_TYPES, v);
 
 export const LINE_STATUS = {
@@ -46,6 +52,9 @@ export const can = {
   seeMoney: (r: string) => r !== "employee",
   seeContact: (r: string) => r !== "employee",
 };
+
+/** Where someone starts: workers go straight to their tasks. */
+export const homeFor = (role: string) => (can.takeOrders(role) ? "/staff" : "/staff/tasks");
 
 export const DEFAULT_TASKS = ["Marking", "Cutting", "Stitching", "Embroidery", "Finishing", "Trial", "Packing"];
 /** Every measuring point a tailor normally takes, with a one-line "how to measure" hint. */
@@ -236,6 +245,9 @@ export const normPhone = (s: string) => {
   const t = d.length > 10 ? d.slice(-10) : d;
   return t.length === 10 ? t : "";
 };
+
+/** Adds ?k=v (or &k=v when the address already has a question mark). */
+export const addParam = (path: string, k: string, v: string) => `${path}${path.includes("?") ? "&" : "?"}${k}=${encodeURIComponent(v)}`;
 
 /** Great-circle distance in metres between two lat/lng points. */
 export function metresBetween(lat1: number, lng1: number, lat2: number, lng2: number) {

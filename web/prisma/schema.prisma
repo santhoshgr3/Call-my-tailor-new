@@ -446,6 +446,7 @@ model Staff {
   role         String         @default("employee") // manager | frontdesk | field | employee  (access level)
   workRoleId   String?
   workRole     WorkRole?      @relation(fields: [workRoleId], references: [id], onDelete: SetNull)
+  extraRoles   String         @default("[]") // JSON ids of more work roles, besides workRoleId
   isActive     Boolean        @default(true)
   failedLogins Int            @default(0)
   lockedUntil  DateTime?
@@ -563,6 +564,7 @@ model OrderLine {
   measuredBy       String?
   measuredOn       DateTime?
   trialDate        DateTime? // first fitting
+  deliveredAt      DateTime? // when it was really handed over
   sampleGiven      Boolean        @default(false) // customer handed over a sample garment
   videoLink        String?
   tasks            StaffTask[]

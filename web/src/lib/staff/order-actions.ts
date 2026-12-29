@@ -6,8 +6,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
 import { orderHref, orderScope } from "./access";
-import { can, normPhone, parseSteps, parseMap, PAY_MODES, LINE_STATUS, FITS, toNum, toInches, fromInches } from "./shared";
-import { dayDate } from "./format";
+import { addParam, can, normPhone, parseList, parseSteps, parseMap, PAY_MODES, LINE_STATUS, FITS, toNum, toInches, fromInches } from "./shared";
+import { dayDate, todayIST } from "./format";
+import { getWorkers } from "./roles";
 import { balances } from "./data";
 
 const text = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -220,6 +221,94 @@ export async function fixMyLine(fd: FormData) {
   redirect(`${back}?saved=1`);
 }
 
+/** What an order item takes over from a product: its link, delivery date and work steps. */
+const fromType = (t: { id: string; leadDays: number; tasks: string }) => ({
+  productTypeId: t.id,
+  deliveryDate: dayDate(todayIST(t.leadDays)),
+  tasks: { create: parseSteps(t.tasks).map((s, i) => ({ name: s.name, seq: i + 1, rate: s.rate })) },
+});
+
+/** One more product on an order that already exists. */
+export async function addLine(fd: FormData) {
+  const me = await requireStaff(can.orders);
+  const o = await db.staffOrder.findUnique({ where: { id: text(fd, "orderId", 40) }, include: { client: { select: { profile: true } } } });
+  if (!o) redirect("/staff/orders");
+  const t = await db.productType.findUnique({ where: { id: text(fd, "productTypeId", 40) } });
+  const name = text(fd, "name", 100) || t?.name;
+  if (!name) redirect(`/staff/orders/${o.id}?error=item`);
+  const typed = text(fd, "price", 12);
+  const price = typed ? Math.round(Number(typed)) : (t?.price ?? 0);
+  if (!Number.isFinite(price) || price < 0 || price > 10_000_000) redirect(`/staff/orders/${o.id}?error=item`);
+  const date = text(fd, "deliveryDate", 10);
+  // the measurements we already have for this customer
+  const known = parseMap(o.client.profile);
+  const m = Object.fromEntries(parseList(t?.measurements).filter((k) => known[k]).map((k) => [k, known[k]]));
+  const line = await db.orderLine.create({
+    data: {
+      orderId: o.id,
+      name,
+      qty: Math.min(500, Math.max(1, Math.round(Number(fd.get("qty"))) || 1)),
+      price,
+      measurements: JSON.stringify(m),
+      ...(t ? fromType(t) : {}),
+      ...(isoDate.safeParse(date).success ? { deliveryDate: dayDate(date) } : {}),
+    },
+  });
+  await log(o.id, me.name, `${line.name} added to the order`);
+  revalidatePath("/staff/billing");
+  redirect(`/staff/orders/${o.id}?saved=1`);
+}
+
+/** Connect an item (usually from the website) to a product, so it gets measurements and work steps. */
+export async function linkProduct(fd: FormData) {
+  const me = await requireStaff(can.orders);
+  const l = await lineOf(text(fd, "lineId", 40));
+  const t = await db.productType.findUnique({ where: { id: text(fd, "productTypeId", 40) } });
+  if (!l) redirect("/staff/orders");
+  if (!t) redirect(`/staff/orders/${l.orderId}?error=item`);
+  const x = fromType(t);
+  await db.orderLine.update({
+    where: { id: l.id },
+    data: { productTypeId: t.id, deliveryDate: l.deliveryDate ?? x.deliveryDate, price: l.price || t.price, ...(l.tasks.length ? {} : { tasks: x.tasks }) },
+  });
+  await log(l.orderId, me.name, `${l.name}: set up as ${t.name}`);
+  redirect(`/staff/orders/${l.orderId}?saved=1`);
+}
+
+/** Gives every waiting step to the person whose work role covers it and who has the least open work. */
+export async function autoAssign(fd: FormData) {
+  const me = await requireStaff(can.assign);
+  const lineId = text(fd, "lineId", 40);
+  const back = text(fd, "back", 80).startsWith("/staff/") ? text(fd, "back", 80) : "/staff/tasks";
+  const [tasks, workers, load] = await Promise.all([
+    db.staffTask.findMany({
+      where: { ...(lineId ? { lineId } : {}), status: "pending", assignedToId: null, vendorId: null, line: { status: { in: ["new", "current"] }, hold: false } },
+      orderBy: [{ line: { deliveryDate: { sort: "asc", nulls: "last" } } }, { seq: "asc" }],
+      take: 200,
+      include: { line: { select: { name: true, orderId: true } } },
+    }),
+    getWorkers(),
+    db.staffTask.groupBy({ by: ["assignedToId"], where: { assignedToId: { not: null }, status: { not: "done" }, line: { status: { notIn: ["cancelled", "delivered"] } } }, _count: true }),
+  ]);
+  const open = new Map(load.map((x) => [x.assignedToId, x._count]));
+  const plan: { t: (typeof tasks)[number]; w: { id: string; name: string } }[] = [];
+  for (const t of tasks) {
+    const w = workers.filter((x) => x.steps.includes(t.name)).sort((a, b) => (open.get(a.id) ?? 0) - (open.get(b.id) ?? 0))[0];
+    if (!w) continue;
+    open.set(w.id, (open.get(w.id) ?? 0) + 1);
+    plan.push({ t, w });
+  }
+  if (!plan.length) redirect(addParam(back, "error", tasks.length ? "noworker" : "nothing"));
+  await db.$transaction([
+    ...workers.flatMap((w) => {
+      const ids = plan.filter((p) => p.w.id === w.id).map((p) => p.t.id);
+      return ids.length ? [db.staffTask.updateMany({ where: { id: { in: ids }, status: "pending", assignedToId: null }, data: { assignedToId: w.id, status: "assigned" } })] : [];
+    }),
+    db.orderLog.createMany({ data: plan.map(({ t, w }) => ({ orderId: t.line.orderId, who: me.name, action: `${t.line.name} · ${t.name}: assigned to ${w.name}` })) }),
+  ]);
+  redirect(addParam(back, "given", `${plan.length}-${tasks.length}`));
+}
+
 async function lineOf(id: string) {
   return db.orderLine.findUnique({ where: { id }, include: { tasks: true } });
 }
@@ -235,7 +324,7 @@ export async function setLine(fd: FormData) {
   if (act === "hold") (data = { hold: !l.hold }), (what = l.hold ? "Taken off hold" : "Put on hold");
   else if (act === "rush") (data = { rush: !l.rush }), (what = l.rush ? "Rush removed" : "Marked rush");
   else if (act === "alteration") (data = { isAlteration: !l.isAlteration }), (what = l.isAlteration ? "Alteration removed" : "Marked as alteration");
-  else if (act in LINE_STATUS) (data = { status: act }), (what = `${l.name}: ${LINE_STATUS[act as keyof typeof LINE_STATUS]}`);
+  else if (Object.hasOwn(LINE_STATUS, act)) (data = { status: act, deliveredAt: act === "delivered" ? new Date() : null }), (what = `${l.name}: ${LINE_STATUS[act as keyof typeof LINE_STATUS]}`);
   else redirect(`/staff/orders/${l.orderId}`);
   await db.orderLine.update({ where: { id: l.id }, data });
   await log(l.orderId, me.name, act === "hold" || act === "rush" || act === "alteration" ? `${l.name}: ${what}` : what);
@@ -341,12 +430,12 @@ export async function taskAction(fd: FormData) {
   const line = task.line;
   const before = line.tasks.filter((t) => t.seq < task.seq && t.status !== "done");
   if (act === "start") {
-    if (task.status === "done" || before.length) redirect(`${back}?error=wait`);
+    if (task.status === "done" || before.length) redirect(addParam(back, "error", "wait"));
     await db.staffTask.update({ where: { id: task.id }, data: { status: "in_progress", startedAt: new Date(), assignedToId: task.assignedToId ?? me.id } });
     if (line.status === "new") await db.orderLine.update({ where: { id: line.id }, data: { status: "current" } });
     await log(line.orderId, me.name, `${line.name} · ${task.name}: started`);
   } else if (act === "done") {
-    if (task.status === "done" || before.length) redirect(`${back}?error=wait`);
+    if (task.status === "done" || before.length) redirect(addParam(back, "error", "wait"));
     await db.staffTask.update({ where: { id: task.id }, data: { status: "done", doneAt: new Date(), startedAt: task.startedAt ?? new Date(), assignedToId: task.assignedToId ?? me.id } });
     const left = line.tasks.filter((t) => t.id !== task.id && t.status !== "done").length;
     if (!left && ["new", "current"].includes(line.status)) await db.orderLine.update({ where: { id: line.id }, data: { status: "ready" } });
@@ -394,6 +483,9 @@ export async function addFromWebsite(fd: FormData) {
   } else redirect("/staff/incoming");
 
   const client = await db.client.upsert({ where: { phone: c.phone }, create: { ...c }, update: {} });
+  // items with the same name as one of our products get its measurements, dates and work steps
+  const types = await db.productType.findMany();
+  const typeOf = (name: string) => types.find((t) => t.name.toLowerCase() === name.trim().toLowerCase());
   const order = await db.staffOrder.create({
     data: {
       clientId: client.id,
@@ -402,7 +494,12 @@ export async function addFromWebsite(fd: FormData) {
       notes,
       createdBy: me.name,
       takenById: me.id,
-      lines: { create: lines.map((l) => ({ name: l.name, qty: l.qty, price: l.price })) },
+      lines: {
+        create: lines.map((l) => {
+          const t = typeOf(l.name);
+          return { name: l.name, qty: l.qty, price: l.price, ...(t ? fromType(t) : {}) };
+        }),
+      },
       logs: { create: { who: me.name, action: `Added from ${kind === "website" ? "website order" : "home visit"}` } },
     },
   });

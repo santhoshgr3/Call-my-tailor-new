@@ -8,6 +8,10 @@ import { Tile } from "@/components/staff/ui";
 
 const months = (n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(Date.UTC(+todayIST().slice(0, 4), +todayIST().slice(5, 7) - 1 - i, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; });
 
+const Table = ({ title, rows }: { title: string; rows: [string, string | number][] }) => (
+  <Card><h2 className="mb-2 font-bold">{title}</h2>{!rows.length && <p className="text-sm text-faint">No data.</p>}<ul className="divide-y divide-line text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between py-1.5"><span>{a}</span><b>{b}</b></li>)}</ul></Card>
+);
+
 export default async function Reports({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   await requireStaff(can.reports);
   const m = /^\d{4}-\d{2}$/.test((await searchParams).m ?? "") ? (await searchParams).m! : todayIST().slice(0, 7);
@@ -20,7 +24,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     db.poPayment.aggregate({ _sum: { amount: true }, where: { createdAt: { gte: from, lt: to } } }),
     db.payslip.aggregate({ _sum: { net: true }, where: { status: "paid", paidOn: { startsWith: m } } }),
     db.staffTask.findMany({ where: { status: "done", doneAt: { gte: from, lt: to } }, select: { name: true, rate: true, assignedTo: { select: { name: true } }, line: { select: { qty: true } } } }),
-    db.orderLine.findMany({ where: { status: "delivered", deliveryDate: { gte: dayDate(`${m}-01`), lt: to } }, select: { deliveryDate: true } }),
+    db.orderLine.findMany({ where: { status: "delivered", OR: [{ deliveredAt: { gte: from, lt: to } }, { deliveredAt: null, deliveryDate: { gte: dayDate(`${m}-01`), lt: to } }] }, select: { id: true } }),
     balances(),
     db.orderLine.count({ where: { status: { in: ACTIVE_LINE }, deliveryDate: { lt: dayDate(todayIST()) } } }),
   ]);
@@ -34,9 +38,6 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const sources = by((o) => [[o.source, 1]]);
   const work = new Map<string, { n: number; earn: number }>();
   tasksDone.forEach((t) => { const k = t.assignedTo?.name ?? "Outside vendor"; const w = work.get(k) ?? { n: 0, earn: 0 }; w.n += 1; w.earn += t.rate * t.line.qty; work.set(k, w); });
-  const Table = ({ title, rows }: { title: string; rows: [string, string | number][] }) => (
-    <Card><h2 className="mb-2 font-bold">{title}</h2>{!rows.length && <p className="text-sm text-faint">No data.</p>}<ul className="divide-y divide-line text-sm">{rows.map(([a, b]) => <li key={a} className="flex justify-between py-1.5"><span>{a}</span><b>{b}</b></li>)}</ul></Card>
-  );
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-brand-dark">Reports</h1>
@@ -47,7 +48,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
         <Tile label="Money spent" value={rupees(spent)} sub="expenses + vendors + salaries" tone="!bg-amber-50" />
         <Tile label="Cash result" value={rupees(received - spent)} tone={received - spent < 0 ? "!bg-red-50" : "!bg-sky-50"} />
       </div>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Tile label="Customers owe (all time)" value={rupees(receivable)} /><Tile label="Delivered this month" value={delivered.length} /><Tile label="Overdue now" value={open} tone={open ? "!bg-red-50" : ""} /><Tile label="Steps completed" value={tasksDone.length} /></div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4"><Tile label="Customers owe (all time)" value={rupees(receivable)} /><Tile label="Delivered in the month" value={delivered.length} /><Tile label="Overdue now" value={open} tone={open ? "!bg-red-50" : ""} /><Tile label="Steps completed" value={tasksDone.length} /></div>
       <div className="grid gap-4 lg:grid-cols-3">
         <Table title="Most ordered garments" rows={garments} />
         <Table title="Where orders come from" rows={sources} />

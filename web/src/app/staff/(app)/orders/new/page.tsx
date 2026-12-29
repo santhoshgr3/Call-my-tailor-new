@@ -21,12 +21,20 @@ async function fromVisit(me: { id: string; role: string }, id: string): Promise<
   };
 }
 
-export default async function NewOrder({ searchParams }: { searchParams: Promise<{ error?: string; visit?: string }> }) {
+/** Starting from the Clients page: the customer and their saved measurements are already filled in. */
+async function fromClient(id: string): Promise<Prefill | undefined> {
+  const c = await db.client.findUnique({ where: { id }, include: { _count: { select: { orders: true } } } });
+  if (!c) return undefined;
+  const { _on, ...profile } = parseMap(c.profile);
+  return { name: c.name, phone: c.phone, address: c.address ?? "", notes: "", items: [], saved: { profile, on: _on ?? null, orders: c._count.orders } };
+}
+
+export default async function NewOrder({ searchParams }: { searchParams: Promise<{ error?: string; visit?: string; client?: string }> }) {
   const me = await requireStaff(can.takeOrders);
-  const { error, visit } = await searchParams;
+  const { error, visit, client } = await searchParams;
   const [types, prefill] = await Promise.all([
     db.productType.findMany({ where: { isActive: true }, orderBy: [{ gender: "asc" }, { name: "asc" }] }),
-    visit ? fromVisit(me, visit) : undefined,
+    visit ? fromVisit(me, visit) : client && can.clients(me.role) ? fromClient(client) : undefined,
   ]);
   return (
     <div className="max-w-3xl">
@@ -38,7 +46,7 @@ export default async function NewOrder({ searchParams }: { searchParams: Promise
         </p>
       )}
       <OrderForm
-        key={prefill?.visitId ?? "new"}
+        key={prefill?.visitId ?? prefill?.phone ?? "new"}
         staffId={me.id}
         prefill={prefill}
         action={createOrder}

@@ -4,6 +4,8 @@ import { can } from "@/lib/staff/shared";
 import { checkIn, checkOut, toggleLeave } from "@/lib/staff/misc-actions";
 import { decideRequest, requestLeave } from "@/lib/staff/ops-actions";
 import { clock, todayIST } from "@/lib/staff/format";
+import { getShop } from "@/lib/staff/data";
+import { getRoles, roleNames } from "@/lib/staff/roles";
 import { Card, inputCls } from "@/components/admin/ui";
 import { Notice, Pill, Tile } from "@/components/staff/ui";
 import { mapLink } from "@/components/staff/VisitCard";
@@ -14,16 +16,18 @@ const hours = (a: Date | null, b: Date | null) => (a && b ? ((b.getTime() - a.ge
 export default async function Attendance({ searchParams }: { searchParams: Promise<{ d?: string; sent?: string; error?: string }> }) {
   const me = await requireStaff();
   const today = todayIST();
+  const shop = await getShop();
   const d = /^\d{4}-\d{2}-\d{2}$/.test((await searchParams).d ?? "") ? (await searchParams).d! : today;
   const mine = await db.attendance.findUnique({ where: { staffId_day: { staffId: me.id, day: today } } });
   const all = can.attendanceAll(me.role);
   const [staff, rows] = all
-    ? await Promise.all([db.staff.findMany({ where: { isActive: true }, select: { id: true, name: true, workRole: { select: { name: true } } }, orderBy: { name: "asc" } }), db.attendance.findMany({ where: { day: d } })])
+    ? await Promise.all([db.staff.findMany({ where: { isActive: true }, select: { id: true, name: true, workRoleId: true, extraRoles: true }, orderBy: { name: "asc" } }), db.attendance.findMany({ where: { day: d } })])
     : [[], []];
   const [pending, mineReq] = await Promise.all([
     all ? db.leaveRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, include: { staff: { select: { name: true } } } }) : Promise.resolve([]),
     db.leaveRequest.findMany({ where: { staffId: me.id }, orderBy: { createdAt: "desc" }, take: 6 }),
   ]);
+  const roles = all ? await getRoles() : [];
   const by = new Map(rows.map((r) => [r.staffId, r]));
   return (
     <div className="space-y-4">
@@ -34,7 +38,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
         {mine?.status === "leave" ? <p className="font-semibold">You are marked on leave today.</p> : (
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-sm">Check-in: <b>{clock(mine?.checkIn)}</b> · Check-out: <b>{clock(mine?.checkOut)}</b></p>
-            {!mine?.checkIn || mine.checkOut ? <CheckInButton action={checkIn} label={mine?.checkOut ? "Check in again" : "Check in"} /> : <form action={checkOut}><button className="btn-brand !py-2 !text-[12px]">Check out</button></form>}
+            {!mine?.checkIn || mine.checkOut ? <CheckInButton key={mine?.checkOut ? "again" : "first"} optional={!shop.geoRequired && !can.field(me.role)} action={checkIn} label={mine?.checkOut ? "Check in again" : "Check in"} /> : <form action={checkOut}><button className="btn-brand !py-2 !text-[12px]">Check out</button></form>}
           </div>
         )}
       </Card>
@@ -71,7 +75,7 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
             <thead className="bg-soft text-left text-xs uppercase text-faint"><tr><th className="p-3">Employee</th><th>Role</th><th>Status</th><th>In</th><th>Out</th><th>Hours</th><th>OT</th><th /></tr></thead>
             <tbody>{staff.map((s) => { const r = by.get(s.id); return (
               <tr key={s.id} className="border-t border-line">
-                <td className="p-3 font-semibold">{s.name}</td><td>{s.workRole?.name ?? "—"}</td>
+                <td className="p-3 font-semibold">{s.name}</td><td>{roleNames(s, roles) || "—"}</td>
                 <td>{r?.status === "leave" ? <Pill tone="bg-red-100 text-red-700">Leave</Pill> : r?.checkOut ? <Pill tone="bg-green-100 text-green-700">Completed</Pill> : r?.checkIn ? <Pill tone="bg-amber-100 text-amber-700">Working</Pill> : <Pill>Not started</Pill>} {r?.place === "field" && r.geo && <a href={mapLink(r.geo)} target="_blank" rel="noreferrer" className="text-xs font-semibold text-brand">Field (map)</a>}</td>
                 <td>{clock(r?.checkIn)}</td><td>{clock(r?.checkOut)}</td><td>{hours(r?.checkIn ?? null, r?.checkOut ?? null)}</td><td>{r?.otHours ? `${r.otHours}h` : "—"}</td>
                 <td className="pr-3"><form action={toggleLeave}><input type="hidden" name="staffId" value={s.id} /><input type="hidden" name="day" value={d} /><button className="text-xs font-semibold text-brand">{r?.status === "leave" ? "Clear leave" : "Mark leave"}</button></form></td>

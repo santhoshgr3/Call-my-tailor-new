@@ -26,29 +26,39 @@ export default async function Inventory({ searchParams }: { searchParams: Promis
       <div className="grid grid-cols-3 gap-3"><Tile label="Items" value={all.length} /><Tile label="Groups" value={groups.length} /><Tile label="Low on stock" value={low.length} tone={low.length ? "!border-red-200 !bg-red-50" : ""} /></div>
       <form className="flex gap-2"><input name="q" defaultValue={q} placeholder="Search name or scan barcode" className={inputCls} /><button className="btn-outline !py-2 !text-[12px]">Search</button></form>
       <Tabs tabs={[["", "All"], ...groups.map((x) => [x, x] as [string, string])]} active={g} hrefFor={(k) => `/staff/inventory?g=${encodeURIComponent(k)}`} />
-      <div className="overflow-x-auto rounded-xl border border-line bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-soft text-left text-xs uppercase text-faint"><tr><th className="p-3">Item</th><th>Group</th><th>Stock</th><th>Barcode</th><th>Add / use</th></tr></thead>
-          <tbody>
-            {!items.length && <tr><td colSpan={5} className="p-8 text-center text-faint">No items.</td></tr>}
-            {items.map((i) => (
-              <tr key={i.id} className={`border-t border-line ${i.isActive ? "" : "opacity-50"}`}>
-                <td className="p-3 font-semibold">{i.name}</td><td>{i.group}</td>
-                <td><b className={i.minStock > 0 && i.stock <= i.minStock ? "text-brand" : ""}>{+i.stock.toFixed(2)} {i.unit}</b>{i.minStock > 0 && i.stock <= i.minStock && <> <Pill tone="bg-red-100 text-red-700">Low</Pill></>}</td>
-                <td className="text-xs text-faint">{i.barcode ?? "—"}</td>
-                <td className="py-2 pr-3">
-                  <form action={moveStock} className="flex gap-1">
-                    <input type="hidden" name="itemId" value={i.id} />
-                    <input name="qty" type="number" step="any" min="0.01" required placeholder="Qty" className="w-20 rounded border border-line px-2 py-1 text-xs" />
-                    <button name="kind" value="in" className="btn-outline !px-2 !py-1 !text-[11px]">Add</button>
-                    <button name="kind" value="used" className="btn-outline !px-2 !py-1 !text-[11px]">Use</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ul className="space-y-2">
+        {!items.length && <li className="rounded-xl border border-line bg-white p-8 text-center text-sm text-faint">No items.</li>}
+        {items.map((i) => {
+          const isLow = i.isActive && i.minStock > 0 && i.stock <= i.minStock;
+          return (
+            <li key={`${i.id}-${i.stock}`} className={`rounded-xl border bg-white p-4 ${isLow ? "border-red-200" : "border-line"} ${i.isActive ? "" : "opacity-60"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0"><b>{i.name}</b> {isLow && <Pill tone="bg-red-100 text-red-700">Low</Pill>}{!i.isActive && <Pill>Not used</Pill>}<p className="text-xs text-faint">{i.group}{i.barcode ? ` · ${i.barcode}` : ""}{i.minStock > 0 ? ` · warn at ${+i.minStock.toFixed(2)}` : ""}</p></div>
+                <b className={`text-lg ${isLow ? "text-brand" : ""}`}>{+i.stock.toFixed(2)} {i.unit}</b>
+                <form action={moveStock} className="flex gap-1">
+                  <input type="hidden" name="itemId" value={i.id} />
+                  <input name="qty" type="number" step="any" min="0.01" required placeholder="Qty" aria-label={`Quantity of ${i.name}`} className="w-20 rounded border border-line px-2 py-1 text-sm" />
+                  <button name="kind" value="in" className="btn-outline !px-3 !py-1 !text-[11px]">Add</button>
+                  <button name="kind" value="used" className="btn-outline !px-3 !py-1 !text-[11px]">Use</button>
+                </form>
+              </div>
+              <details className="mt-2 text-sm">
+                <summary className="cursor-pointer text-muted">Edit</summary>
+                <form action={saveItem} className="mt-2 grid gap-3 sm:grid-cols-3">
+                  <input type="hidden" name="id" value={i.id} />
+                  <Field label="Name *"><input name="name" defaultValue={i.name} required className={inputCls} /></Field>
+                  <Field label="Group"><input name="group" list="inv-groups" defaultValue={i.group} className={inputCls} /></Field>
+                  <Field label="Unit"><input name="unit" list="inv-units" defaultValue={i.unit} className={inputCls} /></Field>
+                  <Field label="Barcode"><input name="barcode" defaultValue={i.barcode ?? ""} className={inputCls} /></Field>
+                  <Field label="Warn when below"><input name="minStock" type="number" step="any" min="0" defaultValue={i.minStock} className={inputCls} /></Field>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="isActive" defaultChecked={i.isActive} className="h-4 w-4" /> Still used</label>
+                  <div><SubmitButton className="btn-outline !py-1.5 !text-[11px]">Save</SubmitButton></div>
+                </form>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
       <Card>
         <h2 className="mb-3 font-bold">Add item</h2>
         <form action={saveItem} className="grid gap-3 sm:grid-cols-4">

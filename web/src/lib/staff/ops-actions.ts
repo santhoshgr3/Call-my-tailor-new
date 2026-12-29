@@ -64,10 +64,9 @@ export async function moveStock(fd: FormData) {
   if (!item || !qty) go("/staff/inventory", "?error=1");
   const signed = kind === "used" ? -qty : qty;
   if (item.stock + signed < 0) go("/staff/inventory", "?error=low");
-  await db.$transaction([
-    db.inventoryItem.update({ where: { id: itemId }, data: { stock: { increment: signed } } }),
-    db.stockMove.create({ data: { itemId, qty: signed, reason: kind === "used" ? "used" : "adjust", note: text(fd, "note", 200) || null, createdBy: me.name } }),
-  ]);
+  const ok = await db.inventoryItem.updateMany({ where: { id: itemId, ...(signed < 0 ? { stock: { gte: qty } } : {}) }, data: { stock: { increment: signed } } });
+  if (!ok.count) go("/staff/inventory", "?error=low");
+  await db.stockMove.create({ data: { itemId, qty: signed, reason: kind === "used" ? "used" : "adjust", note: text(fd, "note", 200) || null, createdBy: me.name } });
   go("/staff/inventory", "?saved=1");
 }
 
@@ -102,13 +101,14 @@ export async function receivePurchase(fd: FormData) {
   const id = text(fd, "id", 40);
   const po = await db.purchaseOrder.findUnique({ where: { id }, include: { items: true } });
   if (!po || po.status !== "ordered") go("/staff/purchases");
-  await db.$transaction([
-    db.purchaseOrder.update({ where: { id }, data: { status: "received" } }),
-    ...po.items.filter((i) => i.itemId).flatMap((i) => [
-      db.inventoryItem.update({ where: { id: i.itemId! }, data: { stock: { increment: i.qty } } }),
-      db.stockMove.create({ data: { itemId: i.itemId!, qty: i.qty, reason: "purchase", note: `PO #${po.number}`, createdBy: me.name } }),
-    ]),
-  ]);
+  await db.$transaction(async (tx) => {
+    // only the first press gets through, so a double tap can't add the stock twice
+    const first = await tx.purchaseOrder.updateMany({ where: { id, status: "ordered" }, data: { status: "received" } });
+    if (!first.count) return;
+    const items = po.items.filter((i) => i.itemId);
+    for (const i of items) await tx.inventoryItem.update({ where: { id: i.itemId! }, data: { stock: { increment: i.qty } } });
+    if (items.length) await tx.stockMove.createMany({ data: items.map((i) => ({ itemId: i.itemId!, qty: i.qty, reason: "purchase", note: `PO #${po.number}`, createdBy: me.name })) });
+  }, { timeout: 20_000 });
   go(`/staff/purchases/${id}`, "?saved=1");
 }
 
@@ -149,26 +149,32 @@ export async function computePay(staff: { id: string; salaryBasis: string; salar
   if (staff.salaryBasis === "piece") {
     const done = await db.staffTask.findMany({
       where: { assignedToId: staff.id, status: "done", doneAt: { gte: new Date(`${from}T00:00:00+05:30`), lt: new Date(new Date(`${toD}T00:00:00+05:30`).getTime() + 864e5) } },
-      select: { rate: true, line: { select: { qty: true } } },
+      select: { rate: true, doneAt: true, line: { select: { qty: true } } },
     });
-    pieces = done.reduce((s, t) => s + t.rate * t.line.qty, 0);
+    // a finished piece is paid once: leave out days already on this person's slips of the other kind
+    const other = (await db.payslip.findMany({ where: { staffId: staff.id }, select: { period: true } })).map((s) => s.period).filter((p) => (p.length === 7) !== isMonth);
+    const covered = (day: string) => other.some((p) => (p.length === 7 ? day.startsWith(p) : day >= p && day <= new Date(dayDate(p).getTime() + 6 * 864e5).toISOString().slice(0, 10)));
+    pieces = done.filter((t) => !covered(new Date(t.doneAt!.getTime() + 330 * 60_000).toISOString().slice(0, 10))).reduce((s, t) => s + t.rate * t.line.qty, 0);
   }
   return { days, base, pieces, from, to: toD };
 }
 
 export async function generatePayslips(fd: FormData) {
   const me = await requireStaff(can.payroll);
-  const period = text(fd, "period", 10);
+  let period = text(fd, "period", 10);
   if (!/^\d{4}-\d{2}$/.test(period) && !isoRe.test(period)) go("/staff/payroll", "?error=1");
   const isMonth = period.length === 7;
+  // weekly pay always runs Monday to Sunday, whichever day was picked
+  if (!isMonth) { const d = dayDate(period); period = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); }
   const staff = await db.staff.findMany({ where: { isActive: true, salaryBasis: isMonth ? { in: ["monthly", "piece"] } : { in: ["weekly", "piece"] } } });
   for (const s of staff) {
     const c = await computePay(s, period);
     const exists = await db.payslip.findUnique({ where: { staffId_period: { staffId: s.id, period } } });
     if (exists) {
-      if (exists.status === "draft") await db.payslip.update({ where: { id: exists.id }, data: { days: c.days, base: c.base, pieces: c.pieces, net: c.base + c.pieces + exists.bonus - exists.deduction } });
+      if (exists.status === "draft") await db.payslip.update({ where: { id: exists.id }, data: { days: c.days, base: c.base, pieces: c.pieces, net: Math.max(0, c.base + c.pieces + exists.bonus - exists.deduction) } });
       continue;
     }
+    if (s.salaryBasis === "piece" && !c.pieces) continue; // nothing finished, nothing to pay
     await db.payslip.create({ data: { staffId: s.id, period, basis: s.salaryBasis, days: c.days, base: c.base, pieces: c.pieces, net: c.base + c.pieces, createdBy: me.name } });
   }
   go("/staff/payroll", `?p=${period}`);
@@ -189,7 +195,7 @@ export async function payPayslip(fd: FormData) {
   await requireStaff(can.payroll);
   const slip = await db.payslip.findUnique({ where: { id: text(fd, "id", 40) } });
   if (!slip) go("/staff/payroll");
-  await db.payslip.update({ where: { id: slip.id }, data: { status: "paid", paidOn: todayIST() } });
+  await db.payslip.updateMany({ where: { id: slip.id, status: "draft" }, data: { status: "paid", paidOn: todayIST() } });
   go("/staff/payroll", `?p=${slip.period}`);
 }
 
@@ -227,7 +233,8 @@ export async function decideRequest(fd: FormData) {
   const r = await db.leaveRequest.findUnique({ where: { id: text(fd, "id", 40) } });
   const ok = text(fd, "decision", 10) === "approve";
   if (!r || r.status !== "pending") go("/staff/attendance");
-  await db.leaveRequest.update({ where: { id: r.id }, data: { status: ok ? "approved" : "rejected" } });
+  const first = await db.leaveRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: ok ? "approved" : "rejected" } });
+  if (!first.count) go("/staff/attendance"); // already decided, so overtime isn't added twice
   if (ok && r.kind === "leave") {
     await db.attendance.upsert({ where: { staffId_day: { staffId: r.staffId, day: r.day } }, create: { staffId: r.staffId, day: r.day, status: "leave" }, update: { status: "leave", checkIn: null, checkOut: null } });
   }

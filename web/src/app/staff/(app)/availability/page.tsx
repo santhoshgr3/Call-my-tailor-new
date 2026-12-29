@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
 import { can } from "@/lib/staff/shared";
@@ -8,7 +9,7 @@ import { Card, Field, inputCls, SubmitButton } from "@/components/admin/ui";
 
 /** "Can we take N more pieces for this date?" — compares booked pieces with the daily capacity. */
 export default async function Availability({ searchParams }: { searchParams: Promise<{ date?: string; qty?: string }> }) {
-  await requireStaff(can.availability);
+  const me = await requireStaff(can.availability);
   const sp = await searchParams;
   const shop = await getShop();
   const today = todayIST();
@@ -52,7 +53,7 @@ export default async function Availability({ searchParams }: { searchParams: Pro
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-faint">Capacity ({shop.capacity} pieces a day) can be changed in Settings → Shop details.</p>
+      <p className="text-xs text-faint">Capacity ({shop.capacity} pieces a day) {can.settings(me.role) ? <>can be changed in <Link href="/staff/settings" className="font-semibold text-brand">Settings</Link>.</> : "is set by the Admin."}</p>
     </div>
   );
 }

@@ -31,6 +31,10 @@ const rows: [string, string, "front" | "back", "F" | "U" | "L", string, string?]
   ["Halter round", "Neck & shoulder", "front", "U", "l:50:17:40:32;l:50:17:60:32", "Halter strap around the neck, down to the bust"],
   ["Front neck depth", "Neck & shoulder", "front", "U", "l:50:18:50:27"],
   ["Back neck depth", "Neck & shoulder", "back", "U", "l:50:18:50:24"],
+  ["Front neck depth 2", "Neck & shoulder", "front", "U", "l:42:19:49:29", "Slanting, from the neck side down to the front neckline"],
+  ["Back neck depth 2", "Neck & shoulder", "back", "U", "l:42:19:49:29", "Slanting, from the neck side down to the back neckline"],
+  ["Nape to neck depth front", "Neck & shoulder", "front", "U", "l:50:16:50:22", "Base of the neck straight down to the front neckline"],
+  ["Nape to neck depth back", "Neck & shoulder", "back", "U", "l:50:16:50:22", "Base of the neck straight down to the back neckline"],
   ["Front neck width", "Neck & shoulder", "front", "U", "l:42:18:58:18", "Across the front neckline"],
   ["Back neck width", "Neck & shoulder", "back", "U", "l:42:18:58:18", "Across the back neckline"],
   ["Armhole", "Neck & shoulder", "front", "U", "e:68:28:2.2:6"],
@@ -72,9 +76,14 @@ const rows: [string, string, "front" | "back", "F" | "U" | "L", string, string?]
   ["Lehenga length", "Lengths", "front", "F", "l:40:44:38:92"],
   ["Salwar length", "Lengths", "front", "F", "l:40:44:40:90"],
   ["Slit length", "Lengths", "front", "F", "l:46:66:46:92", "Length of the side slit"],
+  ["Slit position", "Lengths", "front", "F", "l:62:21:62:66", "Shoulder down to where the side slit starts"],
+  ["Sweep length", "Lengths", "back", "F", "l:50:44:66:94", "Waist to the end of the trail at the back"],
+  ["Saree draping", "Lengths", "front", "F", "l:36:24:62:46;l:62:46:40:54", "Over the shoulder and round the body, as the saree is worn"],
   ["Flare", "Lengths", "front", "F", "r:90:19", "Round the bottom hem"],
   // lower body
   ["Trouser waist", "Lower body", "front", "L", "r:46:12"],
+  ["Waist bottom", "Lower body", "front", "L", "r:50:13", "Around the body where the bottom wear sits"],
+  ["Hip bottom", "Lower body", "front", "L", "r:60:15", "Around the lowest part of the hips"],
   ["Seat", "Lower body", "front", "L", "r:58:15"],
   ["Thigh", "Lower body", "front", "L", "e:42:66:6.5:1.6"],
   ["Thigh length", "Lower body", "front", "L", "l:42:58:42:76", "Crotch to the top of the knee"],
@@ -95,6 +104,8 @@ const rows: [string, string, "front" | "back", "F" | "U" | "L", string, string?]
   ["Crotch to knee", "Lower body", "front", "L", "l:45:60:44:76"],
   ["Fly", "Lower body", "front", "L", "l:50:46:50:56", "Length of the front opening (fly)"],
   ["Crotch rise", "Lower body", "front", "L", "l:50:46:50:60"],
+  ["Crotch", "Lower body", "front", "L", "l:47:46:47:59;l:47:59:53:59;l:53:59:53:46", "Front waist, between the legs, up to the back waist"],
+  ["Bottom height", "Lower body", "front", "F", "l:38:46:38:94", "Waist to the floor"],
 ];
 
 export const CATALOG: CatalogItem[] = rows.map(([name, group, view, zoom, shapes, hint]) => ({ name, group, view, zoom, shapes, hint }));

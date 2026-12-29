@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "./auth";
 import { getShop } from "./data";
-import { can, metresBetween, parseMap, toNum } from "./shared";
+import { can, metresBetween, normPhone, toNum } from "./shared";
 import { todayIST } from "./format";
 import { visitorId } from "./access";
 
@@ -50,10 +50,12 @@ export async function checkIn(fd: FormData) {
     }
   }
   const day = todayIST();
+  const before = await db.attendance.findUnique({ where: { staffId_day: { staffId: me.id, day } }, select: { checkIn: true } });
   await db.attendance.upsert({
     where: { staffId_day: { staffId: me.id, day } },
     create: { staffId: me.id, day, checkIn: new Date(), place, geo },
-    update: { checkIn: new Date(), checkOut: null, status: "present", place, geo },
+    // coming back after a check-out keeps the first check-in, so the morning still counts
+    update: { ...(before?.checkIn ? {} : { checkIn: new Date(), place, geo }), checkOut: null, status: "present" },
   });
   redirect(can.field(me.role) ? "/staff" : "/staff/attendance");
 }
@@ -109,7 +111,21 @@ export async function saveClientProfile(fd: FormData) {
   const nv = toNum(text(fd, "newValue", 10));
   if (nn && Number.isFinite(nv) && nv > 0 && nv < 160) profile[nn] = String(Math.round(nv * 10) / 10);
   profile._on = todayIST();
-  void parseMap;
   await db.client.update({ where: { id }, data: { profile: JSON.stringify(profile) } });
-  redirect("/staff/clients");
+  redirect(clientsBack(fd));
+}
+
+const clientsBack = (fd: FormData, k = "saved", v = "1") => `/staff/clients?q=${encodeURIComponent(text(fd, "q", 60))}&${k}=${v}`;
+
+/** Correct a client's name, phone, address and so on. */
+export async function saveClient(fd: FormData) {
+  await requireStaff(can.clients);
+  const id = text(fd, "id", 40);
+  const name = text(fd, "name", 100);
+  const phone = normPhone(text(fd, "phone", 20));
+  if (!name || !phone) redirect(clientsBack(fd, "error", "phone"));
+  if (await db.client.findFirst({ where: { phone, NOT: { id } }, select: { id: true } })) redirect(clientsBack(fd, "error", "taken"));
+  const dob = text(fd, "dob", 10);
+  await db.client.updateMany({ where: { id }, data: { name, phone, address: text(fd, "address", 500) || null, email: text(fd, "email", 120) || null, dob: isoDay.test(dob) ? dob : null, notes: text(fd, "notes", 500) || null } });
+  redirect(clientsBack(fd));
 }

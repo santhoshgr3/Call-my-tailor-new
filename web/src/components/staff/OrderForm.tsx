@@ -48,7 +48,7 @@ type Customer = { name: string; phone: string; address: string; reference: strin
 type DraftData = { c: Customer; lines: Line[]; advance: string; mode: string; saved: Saved | null; visitId?: string };
 
 /** What is already known when the order starts from a home visit. */
-export type Prefill = { visitId: string; name: string; phone: string; address: string; notes: string; saved: Saved | null; items: { title: string; qty: number; price: number }[] };
+export type Prefill = { visitId?: string; name: string; phone: string; address: string; notes: string; saved: Saved | null; items: { title: string; qty: number; price: number }[] };
 
 const inDays = (n: number) => new Date(Date.now() + n * 864e5 + 330 * 60_000).toISOString().slice(0, 10);
 
@@ -80,7 +80,7 @@ export function OrderForm({
   action: (fd: FormData) => void | Promise<void>;
 }) {
   const emptyCustomer: Customer = { name: "", phone: "", address: "", reference: "", source: sources[0] ?? "", notes: "", email: "", dob: "", heardFrom: "" };
-  const [c, setC] = useState<Customer>(() => (prefill ? { ...emptyCustomer, name: prefill.name, phone: prefill.phone, address: prefill.address, notes: prefill.notes, source: "Home visit" } : emptyCustomer));
+  const [c, setC] = useState<Customer>(() => (prefill ? { ...emptyCustomer, name: prefill.name, phone: prefill.phone, address: prefill.address, notes: prefill.notes, source: prefill.visitId ? "Home visit" : (sources[0] ?? "") } : emptyCustomer));
   const [lines, setLines] = useState<Line[]>(() => (prefill ? fromVisit(prefill, types) : [blank(1)]));
   const [visitId, setVisitId] = useState(prefill?.visitId);
   const [advance, setAdvance] = useState("");

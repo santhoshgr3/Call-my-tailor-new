@@ -1,6 +1,9 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { getStaff } from "./auth";
 import { can } from "./shared";
 
 /** Which orders this person may open: the office sees all, field staff the ones they took, others none. */
@@ -20,4 +23,13 @@ export const VISIT_ROLES = ["field", "frontdesk", "manager"];
 export async function visitorId(id: string) {
   if (!id) return null;
   return (await db.staff.findFirst({ where: { id, isActive: true, role: { in: VISIT_ROLES } }, select: { id: true } }))?.id ?? null;
+}
+
+/** Accounts and work roles: a staff Admin (in /staff/employees) or the website admin (in /admin/staff). */
+export async function teamManager() {
+  const staff = await getStaff();
+  if (staff && can.employees(staff.role)) return { selfId: staff.id as string | null };
+  const user = await getCurrentUser();
+  if (user?.role === "admin") return { selfId: null };
+  redirect("/staff/login");
 }
