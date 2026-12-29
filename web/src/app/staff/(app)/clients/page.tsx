@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, parseMap } from "@/lib/staff/shared";
+import { can, measureLabel, parseMap } from "@/lib/staff/shared";
 import { saveClient, saveClientProfile } from "@/lib/staff/misc-actions";
 import { balances } from "@/lib/staff/data";
 import { rupees, showDay } from "@/lib/staff/format";
@@ -76,7 +76,7 @@ export default async function Clients({ searchParams }: { searchParams: Promise<
                   <summary className="cursor-pointer text-muted">Saved measurements ({Object.keys(prof).length}){_on ? ` · ${_on}` : ""}</summary>
                   <form action={saveClientProfile} className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     <input type="hidden" name="id" value={c.id} /><input type="hidden" name="q" value={q} />
-                    {Object.entries(prof).map(([k, v]) => <label key={k} className="text-xs text-faint">{k}<input name={`m_${k}`} defaultValue={v} inputMode="decimal" className="mt-0.5 w-full rounded border border-line px-2 py-1 text-ink" /></label>)}
+                    {Object.entries(prof).map(([k, v]) => <label key={k} className="text-xs text-faint">{measureLabel(k)}<input name={`m_${k}`} defaultValue={v} inputMode="decimal" className="mt-0.5 w-full rounded border border-line px-2 py-1 text-ink" /></label>)}
                     <label className="text-xs text-faint">New point<input name="newName" placeholder="e.g. Chest" className="mt-0.5 w-full rounded border border-line px-2 py-1" /></label>
                     <label className="text-xs text-faint">Inches<input name="newValue" inputMode="decimal" className="mt-0.5 w-full rounded border border-line px-2 py-1" /></label>
                     <div className="self-end"><SubmitButton className="btn-outline !py-1.5 !text-[11px]">Save</SubmitButton></div>

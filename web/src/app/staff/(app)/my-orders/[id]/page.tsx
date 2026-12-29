@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, LINE_STATUS, MEASURE_HINTS, PAY_MODES, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
+import { can, LINE_STATUS, MEASURE_HINTS, measureLabel, PAY_MODES, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
 import { addPayment, fixMyLine } from "@/lib/staff/order-actions";
 import { balances } from "@/lib/staff/data";
 import { rupees, showDay, showTime } from "@/lib/staff/format";
@@ -72,7 +72,7 @@ export default async function MyOrder({ params, searchParams }: { params: Promis
             {l.notes && <p className="mt-1 whitespace-pre-line text-sm text-muted">{l.notes}</p>}
             {meas.length ? (
               <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-sm">
-                {meas.map(([k, v]) => <div key={k} className="flex justify-between border-b border-line/60 py-0.5"><dt className="text-muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
+                {meas.map(([k, v]) => <div key={k} className="flex justify-between border-b border-line/60 py-0.5"><dt className="text-muted">{measureLabel(k)}</dt><dd className="font-bold">{v}</dd></div>)}
               </dl>
             ) : <p className="mt-2 text-sm font-semibold text-amber-700">No measurements yet.</p>}
             <MeasureNotes notes={parseMap(l.measureNotes)} />
@@ -81,7 +81,7 @@ export default async function MyOrder({ params, searchParams }: { params: Promis
                 <summary className="cursor-pointer py-1 text-sm font-semibold text-brand">Correct measurements or notes</summary>
                 <form action={fixMyLine} className="mt-2 grid grid-cols-2 gap-3">
                   <input type="hidden" name="lineId" value={l.id} />
-                  {names.map((k) => <Field key={k} label={`${k} (${l.unit})`} hint={MEASURE_HINTS[k]}><><input name={`m_${k}`} inputMode="decimal" defaultValue={have[k]} className={inputCls} /><input name={`n_${k}`} maxLength={120} defaultValue={parseMap(l.measureNotes)[k]} placeholder="Note" aria-label={`Note for ${k}`} className={`${inputCls} mt-1 !border-amber-300 !bg-amber-50`} /></></Field>)}
+                  {names.map((k) => <Field key={k} label={`${measureLabel(k)} (${l.unit})`} hint={MEASURE_HINTS[k]}><><input name={`m_${k}`} inputMode="decimal" defaultValue={have[k]} className={inputCls} /><input name={`n_${k}`} maxLength={120} defaultValue={parseMap(l.measureNotes)[k]} placeholder="Note" aria-label={`Note for ${measureLabel(k)}`} className={`${inputCls} mt-1 !border-amber-300 !bg-amber-50`} /></></Field>)}
                   <Field label="Notes for the tailor" className="col-span-2"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
                   <div><SubmitButton>Save</SubmitButton></div>
                 </form>

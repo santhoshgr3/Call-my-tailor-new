@@ -39,7 +39,7 @@ export function StaffNav({ groups }: { groups: NavGroup[] }) {
                 <Link
                   key={it.href}
                   href={it.href}
-                  className={`block whitespace-nowrap rounded px-3 py-1.5 text-[13px] font-semibold ${active(it.href) ? "bg-brand text-white" : "text-muted hover:bg-soft hover:text-brand"}`}
+                  className={`block whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold ${active(it.href) ? "bg-brand text-white" : "text-muted hover:bg-soft hover:text-brand"}`}
                 >
                   {it.label}
                 </Link>

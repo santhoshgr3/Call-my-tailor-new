@@ -465,7 +465,7 @@ export function OrderForm({
 
       {picking !== null && (() => {
         const pl = lines.find((x) => x.key === picking);
-        return pl ? <MeasurePicker chosen={Object.keys(pl.measurements)} onDone={(n) => applyPick(pl, n)} onClose={() => setPicking(null)} /> : null;
+        return pl ? <MeasurePicker chosen={Object.keys(pl.measurements)} gender={types.find((t) => t.id === pl.productTypeId)?.gender} onDone={(n) => applyPick(pl, n)} onClose={() => setPicking(null)} /> : null;
       })()}
       <button type="button" onClick={() => setLines((ls) => [...ls, blank(Math.max(0, ...ls.map((x) => x.key)) + 1)])} className="w-full rounded-xl border-2 border-dashed border-brand/60 py-3 text-sm font-bold text-brand hover:bg-brand/5">
         + Add another item
@@ -477,7 +477,7 @@ export function OrderForm({
         {openRef && <p className="mt-3 text-sm text-muted">Saved on this phone. <button type="button" onClick={later} className="font-semibold text-brand">Finish later and start another customer</button></p>}
       </Card>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:left-56">
+      <div className="fixed inset-x-0 bottom-0 z-30 glass-bar border-t lg:left-60">
         {msg && <p role="alert" className="mx-auto max-w-3xl px-4 pt-2 text-sm font-semibold text-brand">{msg}</p>}
         <div className="mx-auto grid max-w-3xl grid-cols-2 items-end gap-x-3 gap-y-2 px-4 py-3 sm:flex sm:flex-wrap sm:gap-x-5">
           <div className="order-1 sm:order-none">

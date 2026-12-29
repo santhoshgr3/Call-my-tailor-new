@@ -96,7 +96,7 @@ const BASE_HINTS: Record<string, string> = {
   "Lehenga length": "Waist to the floor, in heels if worn",
   "Salwar length": "Waist to ankle",
 };
-export { catalogGroup as measureGroup } from "./measure-catalog";
+export { catalogGroup as measureGroup, measureLabel } from "./measure-catalog";
 export const MEASURE_HINTS: Record<string, string> = { ...CATALOG_HINTS, ...BASE_HINTS };
 export const DEFAULT_MEASUREMENTS = CATALOG.map((c) => c.name);
 

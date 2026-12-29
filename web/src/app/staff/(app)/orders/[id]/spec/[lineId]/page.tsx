@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, FITS, parseList, parseMap } from "@/lib/staff/shared";
+import { can, FITS, measureLabel, parseList, parseMap } from "@/lib/staff/shared";
 import { orderScope } from "@/lib/staff/access";
 import { showDay } from "@/lib/staff/format";
 import { MeasureNotes } from "@/components/staff/ui";
@@ -43,7 +43,7 @@ export default async function Spec({ params }: { params: Promise<{ id: string; l
                 <tr key={i} className="border-b border-line">
                   {[meas[i * 2], meas[i * 2 + 1]].map((m, j) =>
                     m ? (
-                      <Fragment key={j}><td className="w-1/4 p-2 text-muted">{m[0]}</td><td className="w-1/4 border-r border-line p-2 text-right text-lg font-bold">{m[1]}</td></Fragment>
+                      <Fragment key={j}><td className="w-1/4 p-2 text-muted">{measureLabel(m[0])}</td><td className="w-1/4 border-r border-line p-2 text-right text-lg font-bold">{m[1]}</td></Fragment>
                     ) : (
                       <td key={j} colSpan={2} />
                     ),

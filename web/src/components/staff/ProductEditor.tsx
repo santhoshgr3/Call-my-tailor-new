@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Field, inputCls } from "@/components/admin/ui";
-import { measureGroup, stylesToText, type StyleFeature } from "@/lib/staff/shared";
+import { measureGroup, measureLabel, stylesToText, type StyleFeature } from "@/lib/staff/shared";
 import { MEASURE_GROUPS } from "@/lib/staff/measure-catalog";
 import { MeasurePicker } from "./MeasurePicker";
 
@@ -98,8 +98,8 @@ export function ProductEditor({ init, allTasks, action }: { init: ProductData; a
               <div className="flex flex-wrap gap-1.5">
                 {names.map((m) => (
                   <span key={m} className="inline-flex items-center gap-1 rounded-full border border-line bg-soft px-3 py-1 text-xs font-semibold">
-                    {m}
-                    <button type="button" aria-label={`Remove ${m}`} onClick={() => setMeas((x) => x.filter((y) => y !== m))} className="text-faint hover:text-brand">×</button>
+                    {measureLabel(m)}
+                    <button type="button" aria-label={`Remove ${measureLabel(m)}`} onClick={() => setMeas((x) => x.filter((y) => y !== m))} className="text-faint hover:text-brand">×</button>
                   </span>
                 ))}
               </div>
@@ -156,11 +156,11 @@ export function ProductEditor({ init, allTasks, action }: { init: ProductData; a
         </div>
       </Section>
 
-      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-3 border-t border-line bg-white/95 px-1 py-3 backdrop-blur">
+      <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-3 glass-bar border-t px-1 py-3">
         <Save label={init.id ? "Save product" : "Add product"} />
       </div>
 
-      {picking && <MeasurePicker chosen={meas} onDone={(n) => { setMeas(n); setPicking(false); }} onClose={() => setPicking(false)} />}
+      {picking && <MeasurePicker chosen={meas} gender={gender} onDone={(n) => { setMeas(n); setPicking(false); }} onClose={() => setPicking(false)} />}
     </form>
   );
 }

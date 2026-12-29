@@ -21,7 +21,7 @@ export function BottomNav({ tabs }: { tabs: Tab[] }) {
   const home = path === "/" || path === "/staff";
   const on = tabs.filter((t) => (t.href === "/staff" ? home : path === t.href || path.startsWith(`${t.href}/`))).sort((a, b) => b.href.length - a.href.length)[0];
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 glass-bar border-t pb-[env(safe-area-inset-bottom)] print:hidden lg:hidden">
       <ul className="mx-auto flex max-w-xl">
         {tabs.map((t) => {
           const plus = t.icon === "plus";

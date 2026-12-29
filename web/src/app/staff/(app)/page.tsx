@@ -89,9 +89,9 @@ export default async function Dashboard() {
         </div>
         <div className="space-y-3">
           <h2 className="font-bold">Requires action</h2>
-          <Link href="/staff/orders?view=delayed"><Tile label="Overdue orders" value={overdue} tone="!border-red-200 !bg-red-50" /></Link>
-          <Link href="/staff/orders?view=today"><Tile label="Due today" value={dueToday} tone="!border-orange-200 !bg-orange-50" /></Link>
-          <Link href="/staff/orders?view=soon"><Tile label="Due in next 5 days" value={dueSoon} tone="!border-amber-200 !bg-amber-50" /></Link>
+          <Link href="/staff/orders?view=delayed" className="block"><Tile label="Overdue orders" value={overdue} tone="!border-red-200 !bg-red-50" /></Link>
+          <Link href="/staff/orders?view=today" className="block"><Tile label="Due today" value={dueToday} tone="!border-orange-200 !bg-orange-50" /></Link>
+          <Link href="/staff/orders?view=soon" className="block"><Tile label="Due in next 5 days" value={dueSoon} tone="!border-amber-200 !bg-amber-50" /></Link>
           <div className="rounded-xl border border-line bg-white p-3">
             <p className="mb-1 text-xs font-bold text-faint">Trials in next 5 days</p>
             {!trialsSoon.length && <p className="text-xs text-faint">No fittings coming up.</p>}

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/staff/auth";
-import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
+import { can, ACTIVE_LINE, LINE_STATUS, PAY_MODES, FITS, MEASURE_HINTS, measureLabel, parseList, parseMap, type LineStatus } from "@/lib/staff/shared";
 import { addLine, addPayment, addSourcing, assignTask, autoAssign, linkProduct, outsourceTask, setDiscount, setLine, setSourcing, taskAction, updateLine } from "@/lib/staff/order-actions";
 import { deleteImage } from "@/lib/staff/ops-actions";
 import { ConfirmButton } from "@/components/staff/ConfirmButton";
@@ -136,7 +136,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   {l.measuredBy ? ` · taken by ${l.measuredBy}${l.measuredOn ? ` on ${showDay(l.measuredOn)}` : ""}` : ""}
                 </p>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3 lg:grid-cols-4">
-                  {meas.map(([k, v]) => <div key={k} className="flex justify-between border-b border-line/60 py-0.5"><dt className="text-muted">{k}</dt><dd className="font-bold">{v}</dd></div>)}
+                  {meas.map(([k, v]) => <div key={k} className="flex justify-between border-b border-line/60 py-0.5"><dt className="text-muted">{measureLabel(k)}</dt><dd className="font-bold">{v}</dd></div>)}
                 </dl>
                 {l.bodyNotes && <p className="mt-2 text-sm"><b>Body notes:</b> {l.bodyNotes}</p>}
               </div>
@@ -272,7 +272,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <Field label="Special instructions" className="sm:col-span-3"><textarea name="notes" rows={2} defaultValue={l.notes ?? ""} className={inputCls} /></Field>
                 <p className="text-xs text-faint sm:col-span-3">If you switch the unit, retype the measurements in the new unit.</p>
                 {[...new Set([...parseList(l.productType?.measurements), ...meas.map(([k]) => k), ...Object.keys(parseMap(l.measureNotes))])].map((k) => (
-                  <Field key={k} label={k} hint={MEASURE_HINTS[k]}><><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /><input name={`n_${k}`} maxLength={120} defaultValue={parseMap(l.measureNotes)[k]} placeholder="Note" aria-label={`Note for ${k}`} className={`${inputCls} mt-1 !border-amber-300 !bg-amber-50`} /></></Field>
+                  <Field key={k} label={measureLabel(k)} hint={MEASURE_HINTS[k]}><><input name={`m_${k}`} inputMode="decimal" defaultValue={parseMap(l.measurements)[k]} className={inputCls} /><input name={`n_${k}`} maxLength={120} defaultValue={parseMap(l.measureNotes)[k]} placeholder="Note" aria-label={`Note for ${measureLabel(k)}`} className={`${inputCls} mt-1 !border-amber-300 !bg-amber-50`} /></></Field>
                 ))}
                 <div className="sm:col-span-3"><SubmitButton>Save changes</SubmitButton></div>
               </form>

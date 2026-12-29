@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { measureLabel } from "@/lib/staff/measure-catalog";
 
 export function Tile({ label, value, sub, tone = "" }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: string }) {
   return (
@@ -17,7 +18,7 @@ export function MeasureNotes({ notes }: { notes: Record<string, string> }) {
   return (
     <div className="mt-3 rounded border border-amber-300 bg-amber-50 p-2 text-sm">
       <b>Measurement notes</b>
-      <ul>{list.map(([k, v]) => <li key={k}><b>{k}:</b> {v}</li>)}</ul>
+      <ul>{list.map(([k, v]) => <li key={k}><b>{measureLabel(k)}:</b> {v}</li>)}</ul>
     </div>
   );
 }

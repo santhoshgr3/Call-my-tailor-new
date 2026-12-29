@@ -74,10 +74,10 @@ export default async function StaffAppLayout({ children }: { children: React.Rea
 
   return (
     <div className="lg:flex">
-      <aside className="border-b border-line bg-white print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+      <aside className="glass-bar border-b print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
-            <span className="block text-base font-extrabold uppercase text-brand-dark">
+            <span className="block text-base keep-caps font-extrabold uppercase text-brand-dark">
               Call<span className="text-brand">My</span>Tailor
             </span>
             <span className="text-xs text-faint">

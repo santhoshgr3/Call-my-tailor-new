@@ -65,7 +65,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
               </li>
             ))}
           </ul>
-          <div className="sticky bottom-14 flex items-center justify-end gap-4 border-t border-line bg-white p-3 lg:bottom-0"><Link href="/staff/products" className="text-sm font-semibold text-muted">Cancel</Link><SubmitButton>Save all prices</SubmitButton></div>
+          <div className="sticky bottom-14 flex items-center justify-end gap-4 glass-bar border-t p-3 lg:bottom-0"><Link href="/staff/products" className="text-sm font-semibold text-muted">Cancel</Link><SubmitButton>Save all prices</SubmitButton></div>
         </form>
       ) : all.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-white p-10 text-center">
